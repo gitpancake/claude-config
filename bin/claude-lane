@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# claude-lane — wt-lane Claude launcher.
+#
+# Diff vs raw `claude`:
+#   1. ulimit -t 1800 — RLIMIT_CPU = 30min per descendant. Kills runaway
+#      `tsc --noEmit` / vitest / jest that survived a Claude session crash.
+#      Inherited across fork+exec, counted per-process.
+#   2. PATH prepend ~/.claude/lane-bin — shims wall-clock timeouts around
+#      slow build tools (currently `bun`).
+#   3. --strict-mcp-config + --mcp-config ~/.claude/mcp.lane.json — drops
+#      ALL MCP servers for lane work. Stdio ones (playwright, gcloud and
+#      friends) cost ~5 node procs * 50–100MB per lane; HTTP ones go unused
+#      in lanes.
+#   4. No background Bash tasks + 10min foreground timeout. A per-call
+#      `timeout` doesn't keep a command foreground — the timeout firing is
+#      what auto-backgrounds it, and the backgrounded pipe is the tail-hang
+#      recipe (lane-protocol.md:30). Checks fit in 10min; past that the
+#      command fails loud instead of backgrounding silently.
+#   5. --settings from ~/.claude/lane-settings.json — hides skills,
+#      commands and plugins a lane never uses (social, cockpit-only
+#      lane spawners), and bundled skills are off. A lane starts at ~98K of
+#      context before its first action, and the listing is part of that.
+#   6. Ultracode OFF unless WT_ULTRACODE=1: its workflow reminder licensed
+#      fork fan-outs and its xhigh thinking is a large share of lane context growth
+#      (lane-protocol.md §Subagents).
+#   7. --no-chrome — browser work is the repo's Playwright; uploads are
+#      `gh pr edit --attach`. Lanes had been reaching for Claude in Chrome.
+#
+# Set as $WT_CLAUDE in zshenv so `wt` picks it up.
+
+set -u
+
+ulimit -t 1800 2>/dev/null || true
+
+export PATH="$HOME/.claude/lane-bin:$PATH"
+export CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1
+export BASH_DEFAULT_TIMEOUT_MS=600000
+
+export CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1
+
+laneSettings=$(jq -c --argjson isUltracode "$([[ "${WT_ULTRACODE:-0}" == "1" ]] && echo true || echo false)" \
+  'if $isUltracode then . + {ultracode: true} else . end' \
+  "$HOME/.claude/lane-settings.json")
+
+# NOTE: --mcp-config is variadic (`<configs...>`) — any positional that follows
+# gets eaten as another MCP config path. Keep it BEFORE a non-variadic flag
+# (--model) so commander stops the variadic before "$@".
+exec claude \
+  --dangerously-skip-permissions \
+  --strict-mcp-config \
+  --mcp-config "$HOME/.claude/mcp.lane.json" \
+  --model "${WT_MODEL:-sonnet}" \
+  --no-chrome \
+  --settings "$laneSettings" \
+  "$@"

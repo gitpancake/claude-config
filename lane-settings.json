@@ -1,0 +1,33 @@
+{
+  "enabledPlugins": {
+    "context7@claude-plugins-official": false
+  },
+  "skillOverrides": {
+    "granola": "off",
+    "grill-with-docs": "off",
+    "lane-monitor": "off",
+    "buffer": "off",
+    "pocket": "off",
+    "railway": "off",
+    "to-issues": "off",
+    "address-feedback": "off",
+    "arch-audit": "off",
+    "epic": "off",
+    "pickup": "off",
+    "rebase-all": "off",
+    "rescope": "off",
+    "retrospective": "off",
+    "scope": "off",
+    "self-audit": "off",
+    "self-audit-synth": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:skill-creator": "off",
+    "anthropic-skills:xlsx": "off",
+    "plugin-authoring": "off"
+  }
+}

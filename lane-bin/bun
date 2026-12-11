@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# bun shim — wraps real bun with a 5-minute wall-clock timeout so a hung
+# `bun type-check` (tsc --noEmit, 4GB+ RSS) can't outlive its lane Claude.
+# Active only inside lanes because ~/.claude/lane-bin is prepended to PATH
+# by claude-lane.
+#
+# Strategy: walk PATH ourselves, skipping anything under our own dir, so we
+# resolve the real bun without recursing into this shim.
+
+set -u
+
+shim_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+real_bun=""
+IFS=':' read -r -a path_entries <<< "$PATH"
+for entry in "${path_entries[@]}"; do
+  [[ -z "$entry" ]] && continue
+  resolved="$(cd "$entry" 2>/dev/null && pwd -P)" || continue
+  [[ "$resolved" == "$shim_dir" ]] && continue
+  if [[ -x "$entry/bun" ]]; then
+    real_bun="$entry/bun"
+    break
+  fi
+done
+
+if [[ -z "$real_bun" ]]; then
+  echo "lane-bin/bun: real bun not found on PATH" >&2
+  exit 127
+fi
+
+# Typecheck serialization: a big monorepo's `tsc --noEmit` can peak ~5.4GB RSS,
+# so two concurrent lane typechecks swap-thrash a 16GB machine. Machine-wide mkdir lock (macOS has
+# no flock) serializes them; stale locks are reaped via the stored pid.
+# After 15 min of waiting we proceed unlocked — a wedged holder must not
+# dead-stop every lane.
+lock=""
+if [[ "$*" == *type-check* || "$*" == *tsc* ]]; then
+  lock="${TMPDIR:-/tmp}/lane-typecheck.lock"
+  waited=0
+  while ! mkdir "$lock" 2>/dev/null; do
+    holder_pid="$(cat "$lock/pid" 2>/dev/null || true)"
+    if [[ -n "$holder_pid" ]] && ! kill -0 "$holder_pid" 2>/dev/null; then
+      rm -rf "$lock"
+      continue
+    fi
+    if (( waited >= 900 )); then
+      echo "lane-bin/bun: typecheck lock held >15min (pid ${holder_pid:-?}) — proceeding unserialized" >&2
+      lock=""
+      break
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+  if [[ -n "$lock" ]]; then
+    echo "$$" > "$lock/pid"
+    trap 'rm -rf "$lock"' EXIT INT TERM
+  fi
+fi
+
+# 5-minute wall-clock cap, dependency-free: stock macOS has neither gtimeout
+# (no coreutils) nor /usr/bin/timeout, so a bash watchdog does it. No exec —
+# the shim must outlive bun to release the typecheck lock via its EXIT trap.
+"$real_bun" "$@" &
+bun_pid=$!
+if [[ -n "$lock" ]]; then
+  trap 'kill -TERM "$bun_pid" 2>/dev/null; rm -rf "$lock"' EXIT INT TERM
+else
+  trap 'kill -TERM "$bun_pid" 2>/dev/null' INT TERM
+fi
+(
+  sleep 300
+  if kill -0 "$bun_pid" 2>/dev/null; then
+    echo "lane-bin/bun: 5-minute cap hit — killing bun (pid $bun_pid)" >&2
+    kill -TERM "$bun_pid" 2>/dev/null
+    sleep 10
+    kill -KILL "$bun_pid" 2>/dev/null
+  fi
+) &
+watchdog_pid=$!
+wait "$bun_pid"
+rc=$?
+kill "$watchdog_pid" 2>/dev/null
+pkill -P "$watchdog_pid" 2>/dev/null
+exit $rc

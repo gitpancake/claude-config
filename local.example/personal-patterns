@@ -1,0 +1,7 @@
+# One extended regex per line, matched case-insensitively by scripts/check-personal.sh
+# before every commit. List what must never reach the repo: your name, handle,
+# domains, employer, project names, account ids.
+#
+# jane ?doe
+# example-corp
+# janedoe\.dev

@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+"""Bridge between Linear issues and the brief files lanes read.
+
+A ticket is a Linear issue on the team named by LINEAR_TEAM_KEY. Its description is the brief. The file
+under ~/.claude/tickets/<project>/<area>/<slug>.md is the working copy a lane
+reads, tied to the issue by `linear: TEAM-N` in its frontmatter.
+
+Settings: LINEAR_API_KEY and LINEAR_TEAM_KEY from env, then ~/.claude/.env. Bare key, no Bearer prefix.
+
+Subcommands
+  file <brief>...        Create an issue per brief that has no `linear:` id, then
+                         write the id into its frontmatter. An epic's _epic.md
+                         becomes the parent of its NN-<child>.md briefs.
+                         --dry-run prints the issueCreate input instead.
+  pull <TEAM-N|brief>     Refresh the working copy from the issue (title, body,
+                         status). Creates the file when none carries the id;
+                         that needs a project-scoped $TICKETS_DIR.
+  push <brief>           Overwrite the issue's title and description from the file.
+  state <TEAM-N|brief> <draft|open|in-progress|in-review|done|cancelled>
+                         Move the issue and mirror `status:` into the file.
+  link <brief> <TEAM-N>   Record an existing issue's id in a brief. No API write.
+  list [--all]           Issues in this repo's Linear project, with local slugs.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+API_URL = "https://api.linear.app/graphql"
+TICKETS_ROOT = Path.home() / ".claude" / "tickets"
+LOCAL_NOTES_HEADING = "## Local notes"
+STATE_NAME_BY_STATUS = {
+    "draft": "Backlog",
+    "open": "Todo",
+    "in-progress": "In Progress",
+    "in-review": "In Review",
+    "done": "Done",
+    "cancelled": "Canceled",
+}
+STATUS_BY_STATE_NAME = {name: status for status, name in STATE_NAME_BY_STATUS.items()}
+STATUS_BY_STATE_NAME["Duplicate"] = "cancelled"
+ISSUE_ID_PATTERN = re.compile(r"^[A-Za-z]+-\d+$")
+ISSUE_FIELDS = "id identifier title description url state { name } labels { nodes { name } }"
+
+
+def fail(message):
+    sys.exit(f"linear-brief: {message}")
+
+
+def read_setting(name):
+    value = os.environ.get(name)
+    env_file = Path.home() / ".claude" / ".env"
+    if not value and env_file.exists():
+        for line in env_file.read_text().splitlines():
+            key, _, raw = line.partition("=")
+            if key.strip().removeprefix("export ") == name:
+                value = raw.strip().strip("'\"")
+    if not value:
+        fail(f"{name} missing from env and ~/.claude/.env")
+    return value
+
+
+def graphql(query, variables=None):
+    request = urllib.request.Request(
+        API_URL,
+        data=json.dumps({"query": query, "variables": variables or {}}).encode(),
+        headers={"Authorization": read_setting("LINEAR_API_KEY"), "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        payload = json.load(response)
+    if payload.get("errors"):
+        fail(json.dumps(payload["errors"]))
+    return payload["data"]
+
+
+def normalized(name):
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def split_frontmatter(text):
+    if not text.startswith("---\n"):
+        return [], text
+    head, _, body = text[4:].partition("\n---\n")
+    return head.splitlines(), body
+
+
+def frontmatter_value(lines, key):
+    for line in lines:
+        name, _, value = line.partition(":")
+        if name.strip() == key:
+            return value.strip()
+    return ""
+
+
+def with_frontmatter_value(lines, key, value):
+    entry = f"{key}: {value}"
+    has_key = any(line.partition(":")[0].strip() == key for line in lines)
+    if not has_key:
+        return lines + [entry]
+    return [entry if line.partition(":")[0].strip() == key else line for line in lines]
+
+
+def split_body(body):
+    scope, marker, notes = body.partition(f"\n{LOCAL_NOTES_HEADING}")
+    title_match = re.search(r"^# (.+)$", scope, re.MULTILINE)
+    if not title_match:
+        fail("brief has no '# <title>' heading")
+    description = scope[title_match.end():].strip()
+    return title_match.group(1).strip(), description, f"{marker}{notes}".strip()
+
+
+def write_brief(path, lines, title, description, notes):
+    sections = ["---\n" + "\n".join(lines) + "\n---", f"# {title}", description]
+    if notes:
+        sections.append(notes)
+    path.write_text("\n\n".join(sections) + "\n")
+
+
+def read_brief(path):
+    lines, body = split_frontmatter(path.read_text())
+    title, description, notes = split_body(body)
+    return lines, title, description, notes
+
+
+def project_and_area(path):
+    try:
+        parts = path.resolve().relative_to(TICKETS_ROOT).parts
+    except ValueError:
+        fail(f"{path} is not under {TICKETS_ROOT}")
+    if len(parts) < 3:
+        fail(f"{path} needs the shape <project>/<area>/<slug>.md")
+    return parts[0], parts[1]
+
+
+def team():
+    data = graphql(
+        "query($key: String!) { teams(filter: {key: {eq: $key}}) { nodes { id states { nodes { id name } } } } }",
+        {"key": read_setting("LINEAR_TEAM_KEY")},
+    )
+    return data["teams"]["nodes"][0]
+
+
+def state_id(status):
+    if status not in STATE_NAME_BY_STATUS:
+        fail(f"unknown status '{status}'; use one of {', '.join(STATE_NAME_BY_STATUS)}")
+    states = {state["name"]: state["id"] for state in team()["states"]["nodes"]}
+    return states[STATE_NAME_BY_STATUS[status]]
+
+
+def find_project_id(project_name):
+    nodes = graphql("{ projects(first: 250) { nodes { id name } } }")["projects"]["nodes"]
+    return next((node["id"] for node in nodes if normalized(node["name"]) == normalized(project_name)), None)
+
+
+def find_or_create_project_id(project_name, team_id):
+    existing = find_project_id(project_name)
+    if existing:
+        return existing
+    created = graphql(
+        "mutation($i: ProjectCreateInput!) { projectCreate(input: $i) { project { id } } }",
+        {"i": {"name": project_name, "teamIds": [team_id]}},
+    )
+    return created["projectCreate"]["project"]["id"]
+
+
+def find_or_create_label_id(label_name):
+    nodes = graphql("{ issueLabels(first: 250) { nodes { id name } } }")["issueLabels"]["nodes"]
+    existing = next((node["id"] for node in nodes if normalized(node["name"]) == normalized(label_name)), None)
+    if existing:
+        return existing
+    created = graphql(
+        "mutation($i: IssueLabelCreateInput!) { issueLabelCreate(input: $i) { issueLabel { id } } }",
+        {"i": {"name": label_name}},
+    )
+    return created["issueLabelCreate"]["issueLabel"]["id"]
+
+
+def fetch_issue(identifier):
+    return graphql(f"query($id: String!) {{ issue(id: $id) {{ {ISSUE_FIELDS} }} }}", {"id": identifier})["issue"]
+
+
+def find_brief_by_issue(identifier):
+    pattern = re.compile(rf"^linear:\s*{re.escape(identifier)}\s*$", re.MULTILINE | re.IGNORECASE)
+    for path in sorted(TICKETS_ROOT.rglob("*.md")):
+        head = path.read_text(errors="ignore")[:2000]
+        if pattern.search(head):
+            return path
+    return None
+
+
+def resolve_target(target):
+    if ISSUE_ID_PATTERN.match(target):
+        identifier = target.upper()
+        return identifier, find_brief_by_issue(identifier)
+    path = Path(target)
+    identifier = frontmatter_value(split_frontmatter(path.read_text())[0], "linear")
+    if not identifier:
+        fail(f"{path} has no linear: id; run `linear-brief.py file {path}`")
+    return identifier, path
+
+
+def parent_issue_id(path):
+    epic_file = path.parent / "_epic.md"
+    if path.name == "_epic.md" or not epic_file.exists():
+        return None
+    epic_identifier = frontmatter_value(split_frontmatter(epic_file.read_text())[0], "linear")
+    if not epic_identifier:
+        fail(f"file {epic_file} before its children")
+    return fetch_issue(epic_identifier)["id"]
+
+
+def epic_first(paths):
+    return sorted(paths, key=lambda path: (path.name != "_epic.md", str(path)))
+
+
+def file_brief(path, is_dry_run):
+    lines, title, description, notes = read_brief(path)
+    if frontmatter_value(lines, "linear"):
+        print(f"{frontmatter_value(lines, 'linear')}  already filed  {path}")
+        return
+    project_name, area = project_and_area(path)
+    issue_input = {"title": title, "description": description}
+    priority = frontmatter_value(lines, "priority")
+    if priority.isdigit():
+        issue_input["priority"] = int(priority)
+    if is_dry_run:
+        print(json.dumps({"project": project_name, "label": area, "input": issue_input}, indent=2))
+        return
+    team_id = team()["id"]
+    issue_input |= {
+        "teamId": team_id,
+        "projectId": find_or_create_project_id(project_name, team_id),
+        "labelIds": [find_or_create_label_id(area)],
+        "stateId": state_id(frontmatter_value(lines, "status") or "open"),
+    }
+    parent_id = parent_issue_id(path)
+    if parent_id:
+        issue_input["parentId"] = parent_id
+    issue = graphql(
+        "mutation($i: IssueCreateInput!) { issueCreate(input: $i) { issue { identifier url } } }",
+        {"i": issue_input},
+    )["issueCreate"]["issue"]
+    write_brief(path, with_frontmatter_value(lines, "linear", issue["identifier"]), title, description, notes)
+    print(f"{issue['identifier']}  {issue['url']}  {path}")
+
+
+def slug_from_title(title):
+    without_prefix = re.sub(r"^(Feature|Fix|Improvement|Refactor):\s*", "", title)
+    words = re.sub(r"[^a-z]+", "-", without_prefix.lower()).strip("-")
+    return words[:50].rstrip("-")
+
+
+def new_brief_path(issue):
+    tickets_dir = Path(os.environ.get("TICKETS_DIR", ""))
+    if tickets_dir.parent != TICKETS_ROOT:
+        fail("no brief carries this id and $TICKETS_DIR is not project-scoped; cd into the repo first")
+    areas = {normalized(entry.name): entry for entry in tickets_dir.iterdir() if entry.is_dir()}
+    labels = [normalized(label["name"]) for label in issue["labels"]["nodes"]]
+    area_dir = next((areas[label] for label in labels if label in areas), tickets_dir / "inbox")
+    area_dir.mkdir(parents=True, exist_ok=True)
+    return area_dir / f"{slug_from_title(issue['title'])}.md"
+
+
+def pull(target):
+    identifier, path = resolve_target(target)
+    issue = fetch_issue(identifier)
+    status = STATUS_BY_STATE_NAME.get(issue["state"]["name"], "open")
+    if path:
+        lines, _, _, notes = read_brief(path)
+    else:
+        path = new_brief_path(issue)
+        lines = [f"slug: {path.stem}", f"area: {path.parent.name}", "shape: single"]
+        notes = ""
+    lines = with_frontmatter_value(with_frontmatter_value(lines, "status", status), "linear", issue["identifier"])
+    write_brief(path, lines, issue["title"], (issue["description"] or "").strip(), notes)
+    print(f"{issue['identifier']}  {status}  {path}")
+
+
+def push(target):
+    identifier, path = resolve_target(target)
+    _, title, description, _ = read_brief(path)
+    issue = graphql(
+        "mutation($id: String!, $i: IssueUpdateInput!) { issueUpdate(id: $id, input: $i) { issue { identifier url } } }",
+        {"id": identifier, "i": {"title": title, "description": description}},
+    )["issueUpdate"]["issue"]
+    print(f"{issue['identifier']}  {issue['url']}  pushed")
+
+
+def set_state(target, status):
+    identifier, path = resolve_target(target)
+    graphql(
+        "mutation($id: String!, $i: IssueUpdateInput!) { issueUpdate(id: $id, input: $i) { success } }",
+        {"id": identifier, "i": {"stateId": state_id(status)}},
+    )
+    if path:
+        lines, title, description, notes = read_brief(path)
+        write_brief(path, with_frontmatter_value(lines, "status", status), title, description, notes)
+    print(f"{identifier}  {status}")
+
+
+def link(brief, identifier):
+    path = Path(brief)
+    lines, title, description, notes = read_brief(path)
+    write_brief(path, with_frontmatter_value(lines, "linear", identifier.upper()), title, description, notes)
+    print(f"{identifier.upper()}  linked  {path}")
+
+
+def list_issues(is_all):
+    tickets_dir = Path(os.environ.get("TICKETS_DIR", ""))
+    if tickets_dir.parent != TICKETS_ROOT:
+        fail("$TICKETS_DIR is not project-scoped; cd into the repo first")
+    project_id = find_project_id(tickets_dir.name)
+    if not project_id:
+        fail(f"no Linear project matches '{tickets_dir.name}'")
+    nodes = graphql(
+        "query($id: String!) { project(id: $id) { issues(first: 250) { nodes { identifier title state { name type } } } } }",
+        {"id": project_id},
+    )["project"]["issues"]["nodes"]
+    closed_types = {"completed", "canceled", "duplicate"}
+    for node in sorted(nodes, key=lambda node: int(node["identifier"].split("-")[1])):
+        if not is_all and node["state"]["type"] in closed_types:
+            continue
+        brief = find_brief_by_issue(node["identifier"])
+        print(f"{node['identifier']}\t{node['state']['name']}\t{brief.stem if brief else '-'}\t{node['title']}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    file_parser = commands.add_parser("file")
+    file_parser.add_argument("briefs", nargs="+", type=Path)
+    file_parser.add_argument("--dry-run", action="store_true")
+    commands.add_parser("pull").add_argument("target")
+    commands.add_parser("push").add_argument("target")
+    state_parser = commands.add_parser("state")
+    state_parser.add_argument("target")
+    state_parser.add_argument("status")
+    link_parser = commands.add_parser("link")
+    link_parser.add_argument("brief")
+    link_parser.add_argument("identifier")
+    commands.add_parser("list").add_argument("--all", action="store_true")
+    args = parser.parse_args()
+
+    if args.command == "file":
+        for path in epic_first(args.briefs):
+            file_brief(path, args.dry_run)
+    if args.command == "pull":
+        pull(args.target)
+    if args.command == "push":
+        push(args.target)
+    if args.command == "state":
+        set_state(args.target, args.status)
+    if args.command == "link":
+        link(args.brief, args.identifier)
+    if args.command == "list":
+        list_issues(args.all)
+
+
+if __name__ == "__main__":
+    main()
