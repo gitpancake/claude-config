@@ -109,13 +109,15 @@ Two places hold everything that is about you. Both are outside the repo.
 | --- | --- |
 | `CLAUDE.md` | Private instructions. The shared `CLAUDE.md` ends by importing it. |
 | `<skill>.md` | Account facts for a skill: project ids, DNS zones that must not be touched, which profile holds what. The skill reads it first. |
-| `settings.json` | Merged over the shared `settings.json`. Objects merge; `permissions.allow` and `permissions.deny` are joined. |
+| `settings.json` | Merged over the shared `settings.json`. Objects merge; any list of plain strings (such as `permissions.allow`) is joined. |
 | `lane-settings.json` | The same, for lanes. |
 | `personal-patterns` | Regexes that must never be committed. |
 
 When `local/settings.json` exists, `~/.claude/settings.json` is a generated file and not a symlink. Claude Code writes to that file when you change a setting in the app or approve a permission. The next `install.sh` run moves those changes into `local/settings.json` before it rebuilds the file, so they survive. It knows what changed by comparing the live file with `local/.generated-settings.json`, the copy it saved on the previous run.
 
-Two limits. A value you remove in the app comes back if the shared `settings.json` also sets it. A run with no saved copy to compare with cannot tell what changed, so if the live file differs from what it would write, it moves that file to the backup folder.
+Safety rules. Before it rewrites the overlay, the installer copies the old one to the backup folder as `overlay-settings.json`. If you set the same key in the app and by hand in the overlay, your hand edit wins and the installer prints the key. A list of plain strings is absorbed as the strings you added or removed. Any other list, such as `hooks.PreToolUse`, is not absorbed: the installer prints its path and moves the live file to the backup folder. The same happens when the live file lost most of its keys, and the overlay is left alone. If the overlay cannot be written, the live file goes to the backup folder instead.
+
+Three limits. A value you remove in the app comes back if the shared `settings.json` also sets it. A run with no saved copy to compare with cannot tell what changed, so if the live file differs from what it would write, it moves that file to the backup folder. An overlay that already holds a whole copied list keeps overriding the shared one.
 
 ### The leak check
 

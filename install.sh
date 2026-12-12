@@ -51,42 +51,99 @@ hasSameJson() {
   jq -e -n --slurpfile first "$1" --slurpfile second "$2" '$first == $second' >/dev/null 2>&1
 }
 
+absorbFilter='
+  def at($value; $path): $value | try getpath($path) catch null;
+  def isStringArray: type == "array" and all(.[]; type == "string");
+  def stringArrayPaths: [paths(type == "array") | select(all(.[]; type == "string"))];
+  def changedSince($base):
+    if type == "object" and ($base | type) == "object"
+    then with_entries(
+      .key as $key
+      | select(($base | has($key) | not) or .value != $base[$key])
+      | .value |= changedSince($base[$key]))
+    else . end;
+  .[0] as $base | .[1] as $live | .[2] as $overlay
+  | ($live | changedSince($base)) as $changed
+  | ($changed | delpaths(stringArrayPaths)) as $edits
+  | [$edits | paths(scalars) | select(all(.[]; type == "string"))
+     | select(. as $path | at($overlay; $path) != null
+         and at($overlay; $path) != at($base; $path)
+         and at($overlay; $path) != at($live; $path))] as $editConflicts
+  | [$base | paths(scalars) | select(all(.[]; type == "string"))
+     | select(. as $path | at($live; $path) == null)] as $removedPaths
+  | [$removedPaths[] | select(. as $path | at($overlay; $path) != null and at($overlay; $path) != at($base; $path))] as $removalConflicts
+  | ($removedPaths - $removalConflicts) as $removed
+  | [($live | stringArrayPaths[]), ($base | stringArrayPaths[])] | unique as $listPaths
+  | [$live | paths(type == "array") | select(. as $path | at($live; $path) | isStringArray | not)
+     | select(. as $path | at($live; $path) != at($base; $path))] as $unabsorbed
+  | ($overlay * ($edits | delpaths($editConflicts))
+     | delpaths($removed)
+     | reduce $listPaths[] as $path (.;
+         (at($live; $path) // []) as $liveList
+         | (at($base; $path) // []) as $baseList
+         | if ($liveList | isStringArray) and ($baseList | isStringArray) then
+             (($liveList - $baseList)) as $granted
+             | (($baseList - $liveList)) as $revoked
+             | if ($granted + $revoked | length) > 0
+               then setpath($path; (((at(.; $path) // []) + $granted - $revoked) | unique))
+               else . end
+           else . end)) as $absorbed
+  | {
+      overlay: $absorbed,
+      conflicts: [($editConflicts[] | {key: join("."), app: at($live; .), hand: at($overlay; .)}),
+                  ($removalConflicts[] | {key: join("."), app: null, hand: at($overlay; .)})],
+      unabsorbed: [$unabsorbed[] | join(".")]
+    }
+'
+
+hasLostContent() {
+  jq -e -s '
+    .[0] as $base | .[1] as $live
+    | ($live == {}) or (([$base | keys[] | select(. as $key | $live | has($key) | not)] | length) * 2 > ($base | length))
+  ' "$1" "$2" >/dev/null 2>&1
+}
+
 absorbLiveEdits() {
   local live=$1 lastGenerated=$2 overlay=$3
   [[ -f "$live" && ! -L "$live" ]] || return 0
   [[ -f "$lastGenerated" ]] || return 1
-  local absorbed
-  absorbed=$(mktemp)
-  if ! jq -s '
-    def changedSince($base):
-      if type == "object" and ($base | type) == "object"
-      then with_entries(
-        .key as $key
-        | select(($base | has($key) | not) or .value != $base[$key])
-        | .value |= changedSince($base[$key]))
-      else . end;
-    .[0] as $base | .[1] as $live | .[2] as $overlay
-    | ($live | changedSince($base) | del(.permissions.allow, .permissions.deny)) as $edits
-    | [$base | paths | select(all(.[]; type == "string"))
-       | select(. as $path | ($live | try getpath($path) catch null) == null)] as $removed
-    | ($overlay * $edits)
-    | delpaths($removed)
-    | reduce ("allow", "deny") as $list (.;
-        (($live.permissions[$list] // []) - ($base.permissions[$list] // [])) as $granted
-        | (($base.permissions[$list] // []) - ($live.permissions[$list] // [])) as $revoked
-        | if ($granted + $revoked | length) > 0
-          then .permissions[$list] = (((.permissions[$list] // []) + $granted - $revoked) | unique)
-          else . end)
-  ' "$lastGenerated" "$live" "$overlay" > "$absorbed" 2>/dev/null; then
+  if hasLostContent "$lastGenerated" "$live"; then
+    note "$(basename "$live") lost most of its content, so I left $overlay alone"
+    return 1
+  fi
+  local report absorbed
+  report=$(jq -s "$absorbFilter" "$lastGenerated" "$live" "$overlay" 2>/dev/null) || return 1
+  absorbed=$(mktemp) || return 1
+  if ! printf '%s' "$report" | jq '.overlay' > "$absorbed" 2>/dev/null; then
     rm -f "$absorbed"
     return 1
   fi
+  local isFullyAbsorbed=true
+  local unabsorbedPath conflictLine
+  while IFS= read -r unabsorbedPath; do
+    [[ -n "$unabsorbedPath" ]] || continue
+    isFullyAbsorbed=false
+    note "left $unabsorbedPath out of $overlay: it is a list of objects, so I cannot tell which entry you changed"
+  done < <(printf '%s' "$report" | jq -r '.unabsorbed[]')
+  while IFS= read -r conflictLine; do
+    [[ -n "$conflictLine" ]] || continue
+    note "$conflictLine"
+  done < <(printf '%s' "$report" | jq -r '.conflicts[] | "kept your hand edit to \(.key) (Claude Code set \(.app | tojson), the overlay has \(.hand | tojson))"')
   if hasSameJson "$absorbed" "$overlay"; then
     rm -f "$absorbed"
-    return 0
+    $isFullyAbsorbed
+    return
   fi
-  mv "$absorbed" "$overlay"
+  mkdir -p "$BACKUP_DIR" \
+    && cp -p "$overlay" "$BACKUP_DIR/overlay-$(basename "$overlay")" \
+    && cat "$absorbed" > "$overlay" || {
+    rm -f "$absorbed"
+    note "could not write $overlay, so I set your live $(basename "$live") aside instead"
+    return 1
+  }
+  rm -f "$absorbed"
   note "moved the changes Claude Code made to $(basename "$live") into $overlay"
+  $isFullyAbsorbed
 }
 
 mergeWithOverlay() {
@@ -102,8 +159,16 @@ mergeWithOverlay() {
   local merged
   merged=$(mktemp)
   jq -s '
+    def stringArrayPaths: [paths(type == "array") | select(all(.[]; type == "string"))];
+    def isStringArrayOrNull: . == null or (type == "array" and all(.[]; type == "string"));
     .[0] as $shared | .[1] as $overlay
     | ($shared * $overlay)
+    | reduce (([$shared | stringArrayPaths[]] + [$overlay | stringArrayPaths[]]) | unique[]) as $path (.;
+        ($shared | getpath($path)) as $sharedList
+        | ($overlay | getpath($path)) as $overlayList
+        | if ($sharedList | isStringArrayOrNull) and ($overlayList | isStringArrayOrNull)
+          then setpath($path; ((($sharedList // []) + ($overlayList // [])) | unique))
+          else . end)
     | if ($shared.permissions or $overlay.permissions) then
         .permissions.allow = ((($shared.permissions.allow // []) + ($overlay.permissions.allow // [])) | unique)
         | .permissions.deny = ((($shared.permissions.deny // []) + ($overlay.permissions.deny // [])) | unique)
