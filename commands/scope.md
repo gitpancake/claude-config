@@ -36,11 +36,11 @@ Results carry `recordingId`/`recordingTitle`/`relevanceScore` + speaker-labelled
 A relevant hit → pull that recording's detail. Then pull anything the user named or the
 request traces to:
 
-- **Granola** (`granola` skill): the meeting's note + action items. For who-said-what, use
+- **Granola** (`~/.claude/scripts/granola.py`): the meeting's note + action items. For who-said-what, use
   `granola.py transcript <id> --text` — the note detail's `transcript` field is null in
   practice; the transcript endpoint attributes each line (`me`/`them`, real names once
   speaker tags are set up).
-- **Pocket** (`pocket` skill): the verbatim transcript — the throwaway constraints
+- **Pocket** (`~/.claude/scripts/pocket.py`): the verbatim transcript — the throwaway constraints
   ("oh, and it has to…") live here, not in the summary. Also sweep
   `pocket.py actions` across the topic's window: items shaped "not doing / later / v2"
   are pre-cited Limitations candidates.

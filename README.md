@@ -71,7 +71,7 @@ Optional, macOS only:
 ~/.claude-config/install.sh --launchd
 ```
 
-This installs three LaunchAgents. **One of them deletes session transcripts older than 14 days** from `~/.claude/projects/`, another prunes old plans, and the third reaps dead lanes. Read `launchd/` before turning it on.
+This installs three LaunchAgents. **One of them deletes session transcripts older than 14 days** from `~/.claude/projects/`, another prunes old plans, and the third reaps dead lanes. The plan pruner works on `~/.claude/plans/`; if that folder does not exist, `scripts/prune-plans.sh` prunes nothing and exits 0. Read `launchd/` before turning it on.
 
 ## How it is laid out
 

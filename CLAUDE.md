@@ -99,7 +99,7 @@ and it is where lanes get killed from the cockpit. A lane's Bash tool has no
 
 ## Tool Routing: Skills First, MCP Fallback
 
-Domain covered by a local skill or script → use it FIRST; MCP is the fallback, never the first reach. Mapping: Railway → `railway` skill, Linear → `scripts/linear-brief.py` then the `linear` skill, LangSmith → `scripts/langsmith.py`, Backblaze B2 → `backblaze`, Wise → `wise`, name.com DNS → `namecom`, meetings/reading → `granola`/`pocket`, LinkedIn → `buffer`, gcloud → CLI direct via Bash (no MCP). Skills carry the auth quirks, response-shape handling, and cost discipline the raw MCP tools lack; MCP schemas also bloat context via ToolSearch. Only fall back to `mcp__*` when the skill path genuinely fails (missing capability, hard auth error) — and say so when you do. No skill covers the domain (Playwright) → MCP fine directly.
+Domain covered by a local skill or script → use it FIRST; MCP is the fallback, never the first reach. Mapping: Railway → `railway` skill, Linear → `scripts/linear-brief.py` then the `linear` skill, LangSmith → `scripts/langsmith.py`, Backblaze B2 → `backblaze`, Wise → `wise`, name.com DNS → `namecom`, meetings → `scripts/granola.py`, reading → `scripts/pocket.py`, LinkedIn → `buffer`, gcloud → CLI direct via Bash (no MCP). Skills carry the auth quirks, response-shape handling, and cost discipline the raw MCP tools lack; MCP schemas also bloat context via ToolSearch. Only fall back to `mcp__*` when the skill path genuinely fails (missing capability, hard auth error) — and say so when you do. No skill covers the domain (Playwright) → MCP fine directly.
 
 ## Shell Gotchas (zsh)
 
@@ -149,7 +149,7 @@ Tool calls re-read full context. Loops compound.
 Cost driver = context size × agentic-loop length, NOT user turns. A lane runs hundreds of assistant messages inside one user turn, so a per-turn cap never sees it.
 
 - **Cockpit**: watch the statusline ctx bar. >70% ctx or >50 tool calls → `/handoff` + `/clear` at the next task boundary. `clear-handoff.sh` (SessionEnd reason=clear) captures state on any `/clear` ≥5 turns / ≥100k ctx — mechanical net; a deliberate `/handoff` beats it.
-- **Lane**: ctx nudges at the tiers in `~/.claude/lane.config` (higher once a PR is open); on-nudge rules (finish-vs-handoff, `lane-handoff.sh` contract) live in `~/.claude/docs/lane-protocol.md`. Never compact in a lane.
+- **Lane**: ctx nudges at the tiers in `~/.claude/lane.config` (optional; defaults live in `wt-lanes/hooks/lane-ctx-nudge.sh` and the `wt-lanes` README; higher once a PR is open); on-nudge rules (finish-vs-handoff, `lane-handoff.sh` contract) live in `~/.claude/docs/lane-protocol.md`. Never compact in a lane.
 
 ## Briefs & PRDs
 
