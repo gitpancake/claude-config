@@ -99,28 +99,41 @@ account has more than one of either; the script lists the choices when it cannot
 - **LinkedIn mentions (tags).** `@Name` typed into `text` publishes as plain text. A real
   mention is one `AnnotationInputLinkedIn` per tag in `metadata.linkedin.annotations`, and
   all seven fields are required: `id`, `entity`, `vanityName`, `localizedName`, `link`,
-  `start`, `length`. `start` is the offset of the name in `text` and `length` is the length
-  of the name alone, so a possessive keeps its `'s` outside the tag. Never guess an `id` or
-  an `entity`, on a draft or a scheduled post: a wrong one tags a stranger under the
-  user's name.
+  `start`, `length`. Never guess an `id` or an `entity`, on a draft or a scheduled post: a
+  wrong one tags a stranger under the user's name.
+  - **The tagged words must be the page's name.** The text from `start` for `length` has to
+    equal `localizedName`, so a possessive keeps its `'s` outside the tag. Buffer checks
+    this and answers `InvalidInputError` ("text at position does not match") when it does
+    not. Offsets were only exercised on text with no emoji, where characters and UTF-16
+    units agree; with an emoji ahead of the name, compare the returned `indices` with what
+    was meant before trusting the tag.
   - **A company page can be tagged from here.** The API has no lookup, but the page's own
     HTML carries the id: fetch `https://www.linkedin.com/company/<vanityName>/` with a
     browser user agent and read `data-semaphore-content-urn="urn:li:organization:<id>"`.
-    `entity` is that urn, `id` is its digits, `link` is the page URL.
+    `entity` is that urn, `id` is its digits, `link` is the page URL. Take the id only
+    when the page's `<title>` is the company you meant and that one urn is the page's own
+    (it repeats in `objectUrn`); a redirect, a login wall or no match means stop and ask.
   - **A person cannot be tagged from here.** A public profile exposes only
-    `urn:li:member:<n>`, which is not the id a mention takes. LinkedIn also lets a personal
-    profile tag only its own connections who allow mentions. Connected: ask the user to tag
-    the person once in a composer draft, then read that draft's annotations for the
-    `entity` to reuse (not exercised). Not connected: the name stays plain text.
-  - **Annotations go on last.** An `editPost` that sends only `metadata.linkedin.annotations`
-    keeps the text, image, status and `dueAt`. A text-only `editPost` keeps the annotations
-    but does not move them, so after any text change ahead of a tagged name, send the
-    annotations again with new offsets. `schedule`, `unschedule`, `edit --at` and
-    `edit --image` are `editPost` calls too and are not exercised against a tagged post:
-    read the annotations back after any of them.
-  - Read back with `metadata { ... on LinkedInPostMetadata { annotations { text url indices
-    content } } }`. The list also holds one entry per URL in the text, which Buffer adds
-    by itself.
+    `urn:li:member:<n>`, which is not the id a mention takes, and LinkedIn lets a personal
+    profile tag only its own connections who allow mentions. The user tags a connection in
+    the Buffer composer; anyone else stays plain text. Reusing a composer-made person tag
+    through the API is not exercised.
+  - **The list replaces, so send every mention each time.** An `editPost` that carries
+    `metadata.linkedin.annotations` drops any mention not in the new list. Keep the input
+    objects you sent: the read-back does not return all seven fields. It keeps the text,
+    image, status, `dueAt` and `firstComment`.
+  - **Annotations go on last.** A text-only `editPost` keeps the annotations but does not
+    move them, so after a text change ahead of a tagged name, send the full list again
+    with new offsets. `schedule`, `unschedule`, `edit --at` and `edit --image` are
+    `editPost` calls too and are not exercised against a tagged post: read the annotations
+    back after any of them.
+  - **Read the response, not the exit code.** `gql` prints whatever Buffer returns and
+    exits 0 on an error inside `data`, so select `__typename` and
+    `... on MutationError { message }` on the mutation. Read back with `metadata { ... on
+    LinkedInPostMetadata { firstComment annotations { type text url indices content } } }`:
+    a mention's `content` is the `entity` urn that was stored, which is how to confirm who
+    it points at. The list also holds one entry per URL in the text, which Buffer adds by
+    itself and which is never sent back.
 - Ideas: `createIdea` returns `Idea | IdeaResponse | <error>`; there is no update or
   delete mutation, so an idea created by mistake is removed in the Buffer UI.
 - Also in the schema, reachable through `gql`: `aggregatedPostMetrics`, `post.metrics`,
