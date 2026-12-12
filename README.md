@@ -146,7 +146,7 @@ Linear is the tracker. A ticket is one issue, and its description is the brief. 
 | `/arch-audit` | Sweeps for architecture smells and proposes tickets. |
 | `/self-audit` | Audits your own config and a week of sessions for waste. |
 
-A lane is one Claude session in its own worktree and tmux window. It reads the brief, plans, writes tests first where behaviour changes, commits per layer, opens the PR, reviews its own diff with `/code-review`, fixes what it finds, and stops when CI is green. `docs/lane-protocol.md` is the contract a lane follows. Before its context fills, it writes a handoff document and a fresh session resumes from it.
+A lane is one Claude session in its own worktree and tmux window. It reads the brief, plans, writes tests first where behaviour changes, commits per layer, simplifies its whole change with `/simplify`, opens the PR, reviews its own diff with `/code-review`, fixes what it finds, and stops when CI is green. `docs/lane-protocol.md` is the contract a lane follows. Before its context fills, it writes a handoff document and a fresh session resumes from it.
 
 To use a different tracker, replace `scripts/linear-brief.py` with a script that offers the same subcommands (`file`, `pull`, `push`, `state`, `link`, `list`).
 

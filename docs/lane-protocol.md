@@ -151,15 +151,25 @@ in `## Local notes`, before `/ship`, never a note in the PR body.
 
 ## Pre-ship self-review
 
-Every lane runs this after its last slice is committed and BEFORE `/ship-pr`. Two steps,
-both done by you in this session. The review itself happens after the PR opens (§Review
+Every lane runs this after its last slice is committed and BEFORE `/ship-pr`. Four steps,
+all done by you in this session. The review itself happens after the PR opens (§Review
 loop).
 
-1. **Mechanical gates (and again before every push).** Run the checks CI runs, foreground,
+1. **Simplify.** Run `/simplify` on your complete body of work: the whole branch diff
+   (`origin/main...HEAD`), every slice, not only the last one. Apply what it finds. The
+   pass covers all of these:
+   - missed opportunities for simplicity;
+   - code that makes sense to be shared, reused instead of copied;
+   - code that is now dead, removed;
+   - leftovers from previous attempts, removed;
+   - shortcuts you took, done properly.
+
+   Commit the pass on its own, then run step 2 on the result.
+2. **Mechanical gates (and again before every push).** Run the checks CI runs, foreground,
    and fix every red first. They are the repo's own: its guard runner if it has one, then
    typecheck, lint, and the unit tests scoped to the touched paths — otherwise whatever its
    `.github/workflows/` runs under `pr-checks`.
-2. **Hygiene pre-check.** Run the repo's own review checklist (`REVIEW.md`,
+3. **Hygiene pre-check.** Run the repo's own review checklist (`REVIEW.md`,
    `CONTRIBUTING.md`, or the PR template) against the diff: does it touch a persisted shape
    (→ the PR body must tell the migration story)? Does it change a user-facing surface
    (→ screenshots required: produce them per §Manual testing and put them in the PR body at
@@ -167,7 +177,7 @@ loop).
    the body, checkbox ticked)? A persisted-shape change → write the finding into
    `## Local notes`, and `lane-pause.sh` with `WAITING:input:<what the human must supply>`
    right after the PR opens.
-3. **Squash fix commits** into the slice commit each one corrects before `/ship-pr`
+4. **Squash fix commits** into the slice commit each one corrects before `/ship-pr`
    (`git rebase -i` is unavailable; use `git reset --soft <slice-parent>` + recommit, or
    `git commit --fixup` + `GIT_SEQUENCE_EDITOR=true git rebase --autosquash`). Never squash
    after the PR is open.

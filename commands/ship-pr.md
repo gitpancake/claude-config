@@ -40,7 +40,7 @@ Clean + commits ahead → skip to §2.
 
 Branch has commits titled `Fix pre-ship review findings round N` (or any fix-of-a-fix
 aimed at an unpushed slice) → squash them into the slice they correct first
-(lane-protocol §Pre-ship step 5). Never squash commits that are already on the remote.
+(lane-protocol §Pre-ship step 4). Never squash commits that are already on the remote.
 
 ## 2. Push
 
