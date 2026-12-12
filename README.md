@@ -119,7 +119,7 @@ Two limits. A value you remove in the app comes back if the shared `settings.jso
 
 ### The leak check
 
-`scripts/check-personal.sh` runs before every commit. It fails when a tracked file contains an absolute home path, something shaped like an API key, or a match for a line in your `personal-patterns`. Run it by hand at any time:
+`scripts/check-personal.sh` runs before every commit. It fails when a tracked file contains an absolute home path, something shaped like an API key, or a match for a line in your `personal-patterns`. `LICENSE` is exempt from your patterns, because it names the copyright holder. Run it by hand at any time:
 
 ```bash
 ~/.claude-config/scripts/check-personal.sh

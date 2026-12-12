@@ -16,6 +16,7 @@ appendHits() {
 }
 
 trackedFiles() { git ls-files -z; }
+trackedFilesExceptLicense() { git ls-files -z -- . ':!LICENSE'; }
 
 appendHits "absolute home paths" "$(trackedFiles | xargs -0 grep -InE "$HOME_PATH_PATTERN" 2>/dev/null || true)"
 appendHits "things shaped like secrets" "$(trackedFiles | xargs -0 grep -InE "$SECRET_PATTERN" 2>/dev/null || true)"
@@ -24,7 +25,7 @@ if [[ -f "$PATTERNS_FILE" ]]; then
   activePatterns=$(mktemp)
   grep -vE '^[[:space:]]*(#|$)' "$PATTERNS_FILE" > "$activePatterns" || true
   if [[ -s "$activePatterns" ]]; then
-    appendHits "your personal patterns ($PATTERNS_FILE)" "$(trackedFiles | xargs -0 grep -InEi -f "$activePatterns" 2>/dev/null || true)"
+    appendHits "your personal patterns ($PATTERNS_FILE)" "$(trackedFilesExceptLicense | xargs -0 grep -InEi -f "$activePatterns" 2>/dev/null || true)"
   fi
   rm -f "$activePatterns"
 fi
