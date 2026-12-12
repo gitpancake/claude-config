@@ -159,12 +159,9 @@ Registered in `settings.json`. The four guards run through one dispatcher, `hook
 | `worktree-write-guard.sh` | PreToolUse | Blocks a lane writing outside its own worktree. |
 | `lane-main-guard.sh` | PreToolUse | Stops a lane checking out `main`. |
 | `debug-router.sh` | UserPromptSubmit | Routes "why is this failing" prompts to `/why-failing` or the `diagnose` skill. |
-| `lane-ctx-nudge.sh` | PostToolUse | Tells a lane to wrap up and hand off as its context grows. |
 | `clear-handoff.sh` | SessionEnd | Writes a handoff document when you `/clear` a long session. |
-| `lane-reaper.sh` | SessionEnd | Kills build processes a dead lane left running. |
-| `tmux-bell.sh` | Notification | Flags the lane's tmux tab. |
 
-`settings.json` also registers `agent-state-*.sh` and `precheck-stop.sh`. Those ship with wt-lanes.
+`settings.json` also registers `agent-state-*.sh`, `precheck-stop.sh`, `lane-ctx-nudge.sh` and `lane-reaper.sh`. Those ship with [wt-lanes](https://github.com/gitpancake/wt-lanes), which links them into `~/.claude/hooks/`.
 
 Tests for the guards are in `hooks/tests/`. They need `GUARD_TEST_REPO` set to a repo that has a lane.
 
