@@ -23,6 +23,25 @@
     "anthropic-skills:morning": "off",
     "anthropic-skills:pptx": "off",
     "anthropic-skills:skill-creator": "off",
-    "anthropic-skills:xlsx": "off"
+    "anthropic-skills:xlsx": "off",
+    "dataviz": "off",
+    "update-config": "off",
+    "keybindings-help": "off",
+    "simplify": "off",
+    "fewer-permission-prompts": "off",
+    "claude-approvals": "off",
+    "loop": "off",
+    "schedule": "off",
+    "eval-builder": "off",
+    "claude-api": "off",
+    "workflow-authoring": "off",
+    "run": "off",
+    "init": "off",
+    "security-review": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:pdf": "off"
   }
 }
