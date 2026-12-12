@@ -94,17 +94,33 @@ account has more than one of either; the script lists the choices when it cannot
   `assets.id: null`. File upload (tus, `uploads.buffer.com`) is not in the script — host
   the image at a public URL.
 - Per-network options go in `metadata.<service>`; for LinkedIn: `firstComment`,
-  `linkAttachment`, `annotations` (mentions). Not in the script — use `gql`.
-  `linkAttachment` and a non-empty `assets` array are mutually exclusive.
-- **LinkedIn mentions (tags) are a job for the Buffer composer, not the API.** `@Name`
-  typed into `text` publishes as plain text. A real mention is one
-  `AnnotationInputLinkedIn` per tag, and all seven fields are required: `id`, `entity`
-  (`urn:li:organization:<id>` or a person urn), `vanityName`, `localizedName`, `link`,
-  `start`, `length`. The API has no query that looks an entity up, and a person's urn is
-  not on their public profile, so the ids cannot be found from here. Never guess one on a
-  scheduled post. Finish every text edit first, then hand the user a list of who to tag
-  in which post: whether a later `editPost` keeps mentions added in the composer is
-  untested.
+  `linkAttachment`, `annotations` (mentions, see the next bullet). Not in the script — use
+  `gql`. `linkAttachment` and a non-empty `assets` array are mutually exclusive.
+- **LinkedIn mentions (tags).** `@Name` typed into `text` publishes as plain text. A real
+  mention is one `AnnotationInputLinkedIn` per tag in `metadata.linkedin.annotations`, and
+  all seven fields are required: `id`, `entity`, `vanityName`, `localizedName`, `link`,
+  `start`, `length`. `start` is the offset of the name in `text` and `length` is the length
+  of the name alone, so a possessive keeps its `'s` outside the tag. Never guess an `id` or
+  an `entity`, on a draft or a scheduled post: a wrong one tags a stranger under the
+  user's name.
+  - **A company page can be tagged from here.** The API has no lookup, but the page's own
+    HTML carries the id: fetch `https://www.linkedin.com/company/<vanityName>/` with a
+    browser user agent and read `data-semaphore-content-urn="urn:li:organization:<id>"`.
+    `entity` is that urn, `id` is its digits, `link` is the page URL.
+  - **A person cannot be tagged from here.** A public profile exposes only
+    `urn:li:member:<n>`, which is not the id a mention takes. LinkedIn also lets a personal
+    profile tag only its own connections who allow mentions. Connected: ask the user to tag
+    the person once in a composer draft, then read that draft's annotations for the
+    `entity` to reuse (not exercised). Not connected: the name stays plain text.
+  - **Annotations go on last.** An `editPost` that sends only `metadata.linkedin.annotations`
+    keeps the text, image, status and `dueAt`. A text-only `editPost` keeps the annotations
+    but does not move them, so after any text change ahead of a tagged name, send the
+    annotations again with new offsets. `schedule`, `unschedule`, `edit --at` and
+    `edit --image` are `editPost` calls too and are not exercised against a tagged post:
+    read the annotations back after any of them.
+  - Read back with `metadata { ... on LinkedInPostMetadata { annotations { text url indices
+    content } } }`. The list also holds one entry per URL in the text, which Buffer adds
+    by itself.
 - Ideas: `createIdea` returns `Idea | IdeaResponse | <error>`; there is no update or
   delete mutation, so an idea created by mistake is removed in the Buffer UI.
 - Also in the schema, reachable through `gql`: `aggregatedPostMetrics`, `post.metrics`,
@@ -118,5 +134,7 @@ Exercised against the real account on 2026-12-11: `account`, `limits`, `channels
 `delete`. Not exercised, because each one publishes or leaves something that cannot be
 deleted: `create --live`, `--now`, `--next`, `--image`, `publish-now`, `idea-create`.
 Their input shapes match the introspected schema; treat the first run of each as a test
-and read the response. `edit --image` on a scheduled post was exercised on 2026-12-12: it
-swaps the image and keeps the text and `dueAt`, and `edit --text-file` alone keeps the image.
+and read the response. Exercised on 2026-12-12 on scheduled posts: `edit --text-file` alone
+keeps the image, `edit --image` keeps the text and `dueAt`, and company mentions sent through
+`gql` are stored on the right words and show as links in the Buffer composer. Not yet seen:
+how a mention sent this way renders on LinkedIn once the post is published.
