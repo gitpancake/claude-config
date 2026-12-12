@@ -2,8 +2,10 @@
 # Fixture for lane-main-guard.sh. Run: bash ~/.claude/hooks/tests/lane-main-guard.test.sh
 set -u
 hook=~/.claude/hooks/lane-main-guard.sh
-cockpit=${GUARD_TEST_REPO:?set GUARD_TEST_REPO to a repo that has a wt lane}
+cockpit=$(mktemp -d)
 lane=$cockpit/.claude/worktrees/some-lane
+mkdir -p "$lane"
+trap 'rm -rf "$cockpit"' EXIT
 fails=0
 
 run() {
