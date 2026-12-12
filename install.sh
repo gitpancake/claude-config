@@ -54,7 +54,7 @@ hasSameJson() {
 absorbFilter='
   def at($value; $path): $value | try getpath($path) catch null;
   def isStringArray: type == "array" and all(.[]; type == "string");
-  def stringArrayPaths: [paths(type == "array") | select(all(.[]; type == "string"))];
+  def arrayPaths: [paths(type == "array") | select(all(.[]; type == "string"))];
   def changedSince($base):
     if type == "object" and ($base | type) == "object"
     then with_entries(
@@ -64,7 +64,7 @@ absorbFilter='
     else . end;
   .[0] as $base | .[1] as $live | .[2] as $overlay
   | ($live | changedSince($base)) as $changed
-  | ($changed | delpaths(stringArrayPaths)) as $edits
+  | ($changed | delpaths(arrayPaths)) as $edits
   | [$edits | paths(scalars) | select(all(.[]; type == "string"))
      | select(. as $path | at($overlay; $path) != null
          and at($overlay; $path) != at($base; $path)
@@ -73,8 +73,8 @@ absorbFilter='
      | select(. as $path | at($live; $path) == null)] as $removedPaths
   | [$removedPaths[] | select(. as $path | at($overlay; $path) != null and at($overlay; $path) != at($base; $path))] as $removalConflicts
   | ($removedPaths - $removalConflicts) as $removed
-  | [($live | stringArrayPaths[]), ($base | stringArrayPaths[])] | unique as $listPaths
-  | [$live | paths(type == "array") | select(. as $path | at($live; $path) | isStringArray | not)
+  | [($live | arrayPaths[]), ($base | arrayPaths[])] | unique as $listPaths
+  | [$live | arrayPaths[] | select(. as $path | at($live; $path) | isStringArray | not)
      | select(. as $path | at($live; $path) != at($base; $path))] as $unabsorbed
   | ($overlay * ($edits | delpaths($editConflicts))
      | delpaths($removed)
@@ -127,6 +127,7 @@ absorbLiveEdits() {
   done < <(printf '%s' "$report" | jq -r '.unabsorbed[]')
   while IFS= read -r conflictLine; do
     [[ -n "$conflictLine" ]] || continue
+    isFullyAbsorbed=false
     note "$conflictLine"
   done < <(printf '%s' "$report" | jq -r '.conflicts[] | "kept your hand edit to \(.key) (Claude Code set \(.app | tojson), the overlay has \(.hand | tojson))"')
   if hasSameJson "$absorbed" "$overlay"; then
@@ -159,13 +160,13 @@ mergeWithOverlay() {
   local merged
   merged=$(mktemp)
   jq -s '
-    def stringArrayPaths: [paths(type == "array") | select(all(.[]; type == "string"))];
+    def arrayPaths: [paths(type == "array") | select(all(.[]; type == "string"))];
     def isStringArrayOrNull: . == null or (type == "array" and all(.[]; type == "string"));
     .[0] as $shared | .[1] as $overlay
     | ($shared * $overlay)
-    | reduce (([$shared | stringArrayPaths[]] + [$overlay | stringArrayPaths[]]) | unique[]) as $path (.;
-        ($shared | getpath($path)) as $sharedList
-        | ($overlay | getpath($path)) as $overlayList
+    | reduce (([$shared | arrayPaths[]] + [$overlay | arrayPaths[]]) | unique[]) as $path (.;
+        ($shared | try getpath($path) catch null) as $sharedList
+        | ($overlay | try getpath($path) catch null) as $overlayList
         | if ($sharedList | isStringArrayOrNull) and ($overlayList | isStringArrayOrNull)
           then setpath($path; ((($sharedList // []) + ($overlayList // [])) | unique))
           else . end)
