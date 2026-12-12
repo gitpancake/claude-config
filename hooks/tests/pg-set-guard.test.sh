@@ -11,7 +11,8 @@ run() {
   local want=$1 name=$2 cmd=$3
   local out verdict
   out=$(jq -n --arg c "$cmd" --arg d "$tmp" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' | bash "$hook")
-  verdict=$(jq -r '.hookSpecificOutput.permissionDecision // "allow"' <<<"${out:-{\}}")
+  [[ -z "$out" ]] && out='{}'
+  verdict=$(jq -r '.hookSpecificOutput.permissionDecision // "allow"' <<<"$out")
   if [[ "$verdict" == "$want" ]]; then echo "ok    $name"; else echo "FAIL  $name (want $want, got $verdict)"; fails=$((fails+1)); fi
 }
 

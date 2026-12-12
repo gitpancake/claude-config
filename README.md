@@ -165,7 +165,7 @@ Registered in `settings.json`. The four guards run through one dispatcher, `hook
 
 `settings.json` also registers `agent-state-*.sh`, `precheck-stop.sh`, `lane-ctx-nudge.sh` and `lane-reaper.sh`. Those ship with [wt-lanes](https://github.com/gitpancake/wt-lanes), which links them into `~/.claude/hooks/`.
 
-Tests for the guards are in `hooks/tests/`. They need `GUARD_TEST_REPO` set to a repo that has a lane.
+Tests for the guards are in `hooks/tests/`. Run each with `bash hooks/tests/<name>.test.sh`; they build their own fixtures. `guard-cases.sh`, the golden-output harness, still needs `GUARD_TEST_REPO` set to a repo that has a lane.
 
 ## Skills
 
