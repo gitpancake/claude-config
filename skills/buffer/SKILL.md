@@ -95,6 +95,16 @@ account has more than one of either; the script lists the choices when it cannot
   the image at a public URL.
 - Per-network options go in `metadata.<service>`; for LinkedIn: `firstComment`,
   `linkAttachment`, `annotations` (mentions). Not in the script — use `gql`.
+  `linkAttachment` and a non-empty `assets` array are mutually exclusive.
+- **LinkedIn mentions (tags) are a job for the Buffer composer, not the API.** `@Name`
+  typed into `text` publishes as plain text. A real mention is one
+  `AnnotationInputLinkedIn` per tag, and all seven fields are required: `id`, `entity`
+  (`urn:li:organization:<id>` or a person urn), `vanityName`, `localizedName`, `link`,
+  `start`, `length`. The API has no query that looks an entity up, and a person's urn is
+  not on their public profile, so the ids cannot be found from here. Never guess one on a
+  scheduled post. Finish every text edit first, then hand the user a list of who to tag
+  in which post: whether a later `editPost` keeps mentions added in the composer is
+  untested.
 - Ideas: `createIdea` returns `Idea | IdeaResponse | <error>`; there is no update or
   delete mutation, so an idea created by mistake is removed in the Buffer UI.
 - Also in the schema, reachable through `gql`: `aggregatedPostMetrics`, `post.metrics`,
@@ -108,4 +118,5 @@ Exercised against the real account on 2026-12-11: `account`, `limits`, `channels
 `delete`. Not exercised, because each one publishes or leaves something that cannot be
 deleted: `create --live`, `--now`, `--next`, `--image`, `publish-now`, `idea-create`.
 Their input shapes match the introspected schema; treat the first run of each as a test
-and read the response.
+and read the response. `edit --image` on a scheduled post was exercised on 2026-12-12: it
+swaps the image and keeps the text and `dueAt`, and `edit --text-file` alone keeps the image.
