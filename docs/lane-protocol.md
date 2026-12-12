@@ -29,9 +29,8 @@ Checks run FOREGROUND. `bun type-check` (seconds, not minutes) and
 scoped tests run as one plain foreground Bash command. Never `run_in_background`, never
 `cmd | tail -N` — the backgrounded pipe can hang forever after the check finishes,
 and the spawn/poll scaffolding costs more wall-clock than the
-check itself. Output too big → redirect to a file, then grep the file. The one
-backgrounded command in a lane is the review gate (§Review loop step 1): it waits on
-remote reviewers for minutes, spawns nothing, and must not freeze the lane.
+check itself. Output too big → redirect to a file, then grep the file. Nothing in a lane
+runs in the background.
 
 Enforced mechanically: lanes run with background Bash tasks disabled and
 a 10-minute foreground timeout (`claude-lane` env), and the `tail-pipe-guard` PreToolUse
@@ -150,80 +149,30 @@ rows. The only exemption is a screen no script can reach — a third-party OAuth
 page, a live voice call — and that is `lane-pause.sh` `WAITING:input:<what>` with the URL
 in `## Local notes`, before `/ship`, never a note in the PR body.
 
-## Pre-ship self-review (Opus gate)
+## Pre-ship self-review
 
-Every lane runs this after its last slice is committed and BEFORE `/ship-pr`. Why: a
-reviewer anchored on the code it just wrote misses what a fresh read catches — a bug
-introduced by a fix commit survives reviewers that saw the earlier rounds and falls to a
-cold "review this diff for bugs". This gate is that fresh read, before the
-PR exists.
+Every lane runs this after its last slice is committed and BEFORE `/ship-pr`. Two steps,
+both done by you in this session. The review itself happens after the PR opens (§Review
+loop).
 
-The gate is bounded. "Exit on zero findings" never terminates against a reviewer told
-to hunt: every fix is new surface, late rounds churn defensive branches and regress
-working ones, and the hygiene the loop never touches stays red. Rounds measure patience,
-not quality.
+1. **Mechanical gates (and again before every push).** Run the checks CI runs, foreground,
+   and fix every red first. They are the repo's own: its guard runner if it has one, then
+   typecheck, lint, and the unit tests scoped to the touched paths — otherwise whatever its
+   `.github/workflows/` runs under `pr-checks`.
+2. **Hygiene pre-check.** Run the repo's own review checklist (`REVIEW.md`,
+   `CONTRIBUTING.md`, or the PR template) against the diff: does it touch a persisted shape
+   (→ the PR body must tell the migration story)? Does it change a user-facing surface
+   (→ screenshots required: produce them per §Manual testing and put them in the PR body at
+   open time)? Does the brief's Proof list manual tests (→ every one ran, evidence pasted in
+   the body, checkbox ticked)? A persisted-shape change → write the finding into
+   `## Local notes`, and `lane-pause.sh` with `WAITING:input:<what the human must supply>`
+   right after the PR opens.
+3. **Squash fix commits** into the slice commit each one corrects before `/ship-pr`
+   (`git rebase -i` is unavailable; use `git reset --soft <slice-parent>` + recommit, or
+   `git commit --fixup` + `GIT_SEQUENCE_EDITOR=true git rebase --autosquash`). Never squash
+   after the PR is open.
 
-**Hard cap: 3 rounds.** Round 1 reviews the whole branch; rounds 2–3 review only the fix
-diff since the last reviewed sha. Anything still open after round 3 is recorded, not
-fixed.
-
-0. **Mechanical gates (before any reviewer, and again before every push).** Run the same
-   deterministic checks CI runs, foreground, and fix every red before round 1 starts.
-   A `pre-push` git hook (`~/.wt-lanes/hooks/pre-push`, installed by
-   `wt` into the repo's `.git/hooks`) runs those guards itself and refuses the push
-   when one is red, printing the failed guards. A refused push is a guard failure to
-   fix and commit, never a reason to retry, set `WT_SKIP_GUARDS`, or push from
-   elsewhere; the hook takes ~5s. The checks themselves are the repo's own: its guard
-   runner if it has one, then typecheck, lint, and the unit tests scoped to the touched
-   paths — otherwise whatever its `.github/workflows/` runs under `pr-checks`. A guard
-   that goes red on first push would have failed locally in under five minutes.
-1. **Hygiene pre-check (before any reviewer).** Run the repo's own review checklist
-   (`REVIEW.md`, `CONTRIBUTING.md`, or the PR template) against the diff: does it touch a
-   persisted shape (→ the PR body must tell the migration story)? Does it change a user-facing surface (→ screenshots required: produce them per
-   §Manual testing and put them in the PR body at open time, not after a reviewer asks)?
-   Does the brief's Proof list manual tests (→ every one ran, evidence pasted in the body,
-   checkbox ticked — a PR is not ready with any of them "not done")?
-   A persisted-shape change → write the finding into `## Local notes`, and `lane-pause.sh`
-   with `WAITING:input:<what the human must supply>` right after the PR opens — do not
-   spend review rounds polishing code that is blocked on evidence.
-2. **Spawn ONE fresh-context reviewer running `/code-review`:** Agent tool,
-   `subagent_type: "general-purpose"`, `model: "opus"` — never let it inherit the lane's
-   sonnet. Its prompt: run the repo's `code-review` skill (`.claude/skills/code-review/
-   SKILL.md`; a repo without one → `~/.claude/skills/code-review/SKILL.md`) in gate mode
-   with the base (round 1: `origin/main`; later rounds: `--since <last reviewed sha>`),
-   the round number, and the ticket's **Acceptance Criteria** and **Limitations**
-   verbatim — scope is not justification, and without it the reviewer hunts defensive
-   paths the ticket excludes. From round 2, also list the findings you claim to have
-   fixed; it re-verifies each against the diff, never on your say-so. Give it NO lane
-   history or justification of your choices: the skill reads the diff before any
-   framing on purpose, and its Step 4 (new-surface ledger + two alternatives) is the
-   part the bots never do. It returns a verdict with every finding tagged by kind
-   (`[bug]` `[safety]` `[rule]` `[approach]`) and scope (`in-scope-blocking`,
-   `in-scope-minor`, `out-of-scope`). Read-only — it must not edit or commit.
-3. **Fix only `in-scope-blocking`.** Each fix starts with a failing test that reproduces
-   the reviewer's scenario, then the change (`/tdd` applies to fix rounds exactly as to
-   slices — a fix without one regresses cases that worked).
-   An `[approach]` finding is acted on in round 1 only — restructuring is cheapest
-   before the PR exists and churn afterwards; in rounds 2–3 it is recorded, not fixed.
-   `in-scope-minor` and `out-of-scope` go to `## Local notes` as one line each and into
-   the PR body's Known limitations. Rejecting a blocking finding → one-line why in
-   `## Local notes`; a rejected `[approach]` also names the alternative in the PR body,
-   so the reviewer's comparison becomes the PR's "alternatives considered".
-4. Record the round number in `<worktree>/.claude/preship-rounds` (a single integer,
-   overwritten each round) and, at exit, a `Pre-ship review: N round(s)` line in the PR
-   body Summary. Exit when a round returns zero `in-scope-blocking`, or after round 3.
-5. Squash every fix commit into the slice commit it corrects before `/ship` (`git rebase
-   -i` is unavailable; use `git reset --soft <slice-parent>` + recommit, or
-   `git commit --fixup` + `GIT_SEQUENCE_EDITOR=true git rebase --autosquash`). A PR of
-   many "round N" commits gives any reviewer a worse diff to read, not a better one.
-   Never squash after the PR is open.
-6. Then `/ship-pr`.
-
-Fix rounds during the review loop are the same blind spot: a fix commit is NEW surface
-the bots won't re-hunt. Before pushing any fix round, run the mechanical gates (step 0)
-and then ONE gate pass scoped to the unpushed work (`/code-review --since @{u}`) under the
-same tagging rule, fix what it confirms as `in-scope-blocking`, then push. That single pass does not count toward the cap, and it
-never spawns a second pass.
+Then `/ship-pr`.
 
 ## Review loop (after `/ship-pr`)
 
@@ -238,8 +187,8 @@ the PR.
 3. **Fix on the PR branch**, commit per layer, push. Findings are never deferred to another
    lane and never left for the cockpit.
 4. **Re-run `/code-review` once** after the fix pass when the fixes touched logic rather
-   than prose. A second clean pass is the end of the loop; a third round means the lane is
-   iterating on itself — stop and pause with `review` instead.
+   than prose. A third round means the lane is iterating on itself — stop and pause with
+   `review` instead.
 5. **CI still gates the head.** `lane-done.sh` refuses a red head, so wait for the
    check-runs on the final sha (`gh pr checks <PR> --watch` under Monitor, one call) before
    finishing.
@@ -260,7 +209,7 @@ red, and counts as a breach. A lane stops ONLY on:
    + `lane-done.sh` run.
 2. Genuine blocker: ambiguity not in the brief (`ambiguity`), repeated test failure on the
    same root cause (`test-loop`), missing credential (`creds`), a finding that is really a
-   design change (`input`), or two fix rounds that still leave `/code-review` blocking
+   design change (`input`), or a second `/code-review` round that still leaves blockers
    (`review`, never a third round).
 3. CI red on the final sha for a cause outside the diff (infrastructure, a flaky external
    dependency, a missing repo secret) after one honest attempt → `lane-pause.sh review
@@ -269,21 +218,21 @@ red, and counts as a breach. A lane stops ONLY on:
 
 ## Ctx nudge + handoff
 
-`lane-ctx-nudge.sh` (PostToolUse, non-blocking) injects reminders at the context tiers in
-`~/.claude/lane.config`; your kickoff prompt states the current numbers. There is one set
+`lane-ctx-nudge.sh` (PostToolUse, non-blocking) injects reminders at context tiers; your
+kickoff prompt states the current numbers. There is one set
 of tiers before the PR is open and a higher set after it (finish in place, then hand
 off): most handoffs are written after the PR is open, and each one costs a respawn that
-re-reads the baseline context to finish a gate round. On nudge:
+re-reads the baseline context to finish a review round. On nudge:
 
-- **PR open, no slice left** (gate rounds, finding fixes, manual-test subagent, rebase)
+- **PR open, no slice left** (review rounds, finding fixes, manual-test subagent, rebase)
   → finish it in this session + `lane-done.sh` or a pause code. Hand off only at the
   last post-PR nudge.
 - **Review-only remainder** (one status poll + one feedback pass) → finish it +
   `lane-done.sh`. A review-only remainder NEVER justifies a handoff.
 - **Handing off with a PR open** → the short post-PR form of `/handoff` (PR URL,
   unpushed commits, open findings, what is left, gotchas). The resumed session trusts it
-  and does not re-run type-check, tests or AC greps before its next action; the pre-push
-  hook and CI verify the next push.
+  and does not re-run type-check, tests or AC greps before its next action; CI verifies the
+  next push.
 - **Full slice remaining** → wrap + commit, `/handoff`, then
   `~/.claude/scripts/lane-handoff.sh <doc>` as the FINAL tool call — wt-lanes' lane-run.sh
   respawns a fresh session that `/resume`s the doc and continues the brief, incl. any
