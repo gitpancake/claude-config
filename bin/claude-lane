@@ -18,8 +18,8 @@
 #      command fails loud instead of backgrounding silently.
 #   5. --settings from ~/.claude/lane-settings.json — hides skills,
 #      commands and plugins a lane never uses (social, cockpit-only
-#      lane spawners) and every bundled skill except code-review, which the
-#      lane review loop calls. A lane starts at ~98K of context before its
+#      lane spawners) and every bundled skill except simplify and code-review,
+#      which the lane's pre-ship pass and review loop call. A lane starts at ~98K of context before its
 #      first action, and the listing is part of that.
 #   6. Ultracode OFF unless WT_ULTRACODE=1: its workflow reminder licensed
 #      fork fan-outs and its xhigh thinking is a large share of lane context growth
