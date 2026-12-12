@@ -47,12 +47,58 @@ linkEach() {
   done
 }
 
+hasSameJson() {
+  jq -e -n --slurpfile first "$1" --slurpfile second "$2" '$first == $second' >/dev/null 2>&1
+}
+
+absorbLiveEdits() {
+  local live=$1 lastGenerated=$2 overlay=$3
+  [[ -f "$live" && ! -L "$live" ]] || return 0
+  [[ -f "$lastGenerated" ]] || return 1
+  local absorbed
+  absorbed=$(mktemp)
+  if ! jq -s '
+    def changedSince($base):
+      if type == "object" and ($base | type) == "object"
+      then with_entries(
+        .key as $key
+        | select(($base | has($key) | not) or .value != $base[$key])
+        | .value |= changedSince($base[$key]))
+      else . end;
+    .[0] as $base | .[1] as $live | .[2] as $overlay
+    | ($live | changedSince($base) | del(.permissions.allow, .permissions.deny)) as $edits
+    | [$base | paths | select(all(.[]; type == "string"))
+       | select(. as $path | ($live | try getpath($path) catch null) == null)] as $removed
+    | ($overlay * $edits)
+    | delpaths($removed)
+    | reduce ("allow", "deny") as $list (.;
+        (($live.permissions[$list] // []) - ($base.permissions[$list] // [])) as $granted
+        | (($base.permissions[$list] // []) - ($live.permissions[$list] // [])) as $revoked
+        | if ($granted + $revoked | length) > 0
+          then .permissions[$list] = (((.permissions[$list] // []) + $granted - $revoked) | unique)
+          else . end)
+  ' "$lastGenerated" "$live" "$overlay" > "$absorbed" 2>/dev/null; then
+    rm -f "$absorbed"
+    return 1
+  fi
+  if hasSameJson "$absorbed" "$overlay"; then
+    rm -f "$absorbed"
+    return 0
+  fi
+  mv "$absorbed" "$overlay"
+  note "moved the changes Claude Code made to $(basename "$live") into $overlay"
+}
+
 mergeWithOverlay() {
   local shared=$1 overlay=$2 target=$3
   if [[ ! -f "$overlay" ]]; then
     link "$shared" "$target"
     return
   fi
+  local lastGenerated
+  lastGenerated="$(dirname "$overlay")/.generated-$(basename "$target")"
+  local hasUnsavedLiveEdits=false
+  absorbLiveEdits "$target" "$lastGenerated" "$overlay" || hasUnsavedLiveEdits=true
   local merged
   merged=$(mktemp)
   jq -s '
@@ -63,14 +109,15 @@ mergeWithOverlay() {
         | .permissions.deny = ((($shared.permissions.deny // []) + ($overlay.permissions.deny // [])) | unique)
       else . end
   ' "$shared" "$overlay" > "$merged"
-  if [[ -f "$target" && ! -L "$target" ]] && cmp -s "$merged" "$target"; then
+  if [[ -f "$target" && ! -L "$target" ]] && hasSameJson "$merged" "$target"; then
     rm -f "$merged"
-    return
+  else
+    if $hasUnsavedLiveEdits; then setAside "$target"; fi
+    rm -f "$target"
+    mv "$merged" "$target"
+    note "wrote $(basename "$target") = repo copy + $overlay"
   fi
-  setAside "$target"
-  rm -f "$target"
-  mv "$merged" "$target"
-  note "wrote $(basename "$target") = repo copy + $overlay"
+  cp "$target" "$lastGenerated"
 }
 
 copyIfMissing() {

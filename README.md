@@ -113,7 +113,9 @@ Two places hold everything that is about you. Both are outside the repo.
 | `lane-settings.json` | The same, for lanes. |
 | `personal-patterns` | Regexes that must never be committed. |
 
-When `local/settings.json` exists, `~/.claude/settings.json` is a generated file and not a symlink. Claude Code writes to that file when you change a setting in the app, and the next `install.sh` run replaces it, after moving your edited copy to the backup folder. To keep a setting, put it in the repo's `settings.json` or in your overlay.
+When `local/settings.json` exists, `~/.claude/settings.json` is a generated file and not a symlink. Claude Code writes to that file when you change a setting in the app or approve a permission. The next `install.sh` run moves those changes into `local/settings.json` before it rebuilds the file, so they survive. It knows what changed by comparing the live file with `local/.generated-settings.json`, the copy it saved on the previous run.
+
+Two limits. A value you remove in the app comes back if the shared `settings.json` also sets it. A run with no saved copy to compare with cannot tell what changed, so if the live file differs from what it would write, it moves that file to the backup folder.
 
 ### The leak check
 
