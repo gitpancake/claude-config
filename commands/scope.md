@@ -269,6 +269,21 @@ Then `## Design`: every pattern named points at its force and a site count; a pa
 named because it is familiar gets cut and the shape becomes a function. Every new name
 in it is one a reader understands without a comment.
 
+Last, the `/simplify` pass. It runs for a single ticket and for an epic, over the complete
+scope: every brief together, not the one drafted last. Fix what it finds in the draft:
+
+- **Missed simplicity.** A smaller change reaches the same Requirement → scope that one.
+- **Reuse.** Code found in §2a or §2b already does part of the work → the brief names it as
+  the thing to call. A helper two children would each write → one child owns it and the
+  other `needs:` that child.
+- **Dead code.** Whatever the change leaves unreachable is listed for deletion in
+  Acceptance Criteria.
+- **Leftovers.** Text from an approach the grill rejected, or a child, criterion or
+  surface-area line the final shape no longer needs → cut.
+- **Shortcuts.** A criterion that is not a yes/no test, a Proof step with no evidence, a
+  surface-area path never grepped, a mechanism asserted without reading it (§2d) → do it
+  properly now.
+
 Render the full draft(s) — title, area, body(ies), and for an epic the story list + DAG.
 **Stop.** Wait for "go" or edits. Do not write yet.
 

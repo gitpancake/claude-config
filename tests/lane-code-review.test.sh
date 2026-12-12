@@ -16,7 +16,7 @@ if grep -qE '^[[:space:]]*(export[[:space:]]+)?CLAUDE_CODE_DISABLE_BUNDLED_SKILL
   fail "bin/claude-lane sets CLAUDE_CODE_DISABLE_BUNDLED_SKILLS, which removes the bundled code-review skill"
 fi
 
-for skill in code-review; do
+for skill in code-review simplify; do
   override=$(jq -r --arg skill "$skill" '.skillOverrides[$skill] // empty' "$laneSettings")
   if [[ -n "$override" && "$override" != "on" ]]; then
     fail "lane-settings.json sets skillOverrides.$skill to \"$override\""

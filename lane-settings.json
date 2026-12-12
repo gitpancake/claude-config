@@ -27,7 +27,6 @@
     "dataviz": "off",
     "update-config": "off",
     "keybindings-help": "off",
-    "simplify": "off",
     "fewer-permission-prompts": "off",
     "claude-approvals": "off",
     "loop": "off",
