@@ -19,7 +19,9 @@ Subcommands
   state <TEAM-N|brief> <draft|open|in-progress|in-review|done|cancelled>
                          Move the issue and mirror `status:` into the file.
   link <brief> <TEAM-N>   Record an existing issue's id in a brief. No API write.
-  list [--all]           Issues in this repo's Linear project, with local slugs.
+  list [--all] [--project <name>]
+                         Issues in this repo's Linear project (or the named one,
+                         from any folder), with local slugs.
 """
 import argparse
 import json
@@ -308,13 +310,24 @@ def link(brief, identifier):
     print(f"{identifier.upper()}  linked  {path}")
 
 
-def list_issues(is_all):
+def project_name_for_list(project):
+    if project:
+        known_folders = sorted(entry.name for entry in TICKETS_ROOT.iterdir() if entry.is_dir()) if TICKETS_ROOT.is_dir() else []
+        if project not in known_folders:
+            known = ", ".join(known_folders)
+            fail(f"no tickets folder '{project}' under {TICKETS_ROOT}; known: {known}")
+        return project
     tickets_dir = Path(os.environ.get("TICKETS_DIR", ""))
     if tickets_dir.parent != TICKETS_ROOT:
-        fail("$TICKETS_DIR is not project-scoped; cd into the repo first")
-    project_id = find_project_id(tickets_dir.name)
+        fail("$TICKETS_DIR is not project-scoped; cd into the repo first, or pass --project <name>")
+    return tickets_dir.name
+
+
+def list_issues(is_all, project):
+    project_name = project_name_for_list(project)
+    project_id = find_project_id(project_name)
     if not project_id:
-        fail(f"no Linear project matches '{tickets_dir.name}'")
+        fail(f"no Linear project matches '{project_name}'")
     nodes = graphql(
         "query($id: String!) { project(id: $id) { issues(first: 250) { nodes { identifier title state { name type } } } } }",
         {"id": project_id},
@@ -341,7 +354,9 @@ def main():
     link_parser = commands.add_parser("link")
     link_parser.add_argument("brief")
     link_parser.add_argument("identifier")
-    commands.add_parser("list").add_argument("--all", action="store_true")
+    list_parser = commands.add_parser("list")
+    list_parser.add_argument("--all", action="store_true")
+    list_parser.add_argument("--project")
     args = parser.parse_args()
 
     if args.command == "file":
@@ -356,7 +371,7 @@ def main():
     if args.command == "link":
         link(args.brief, args.identifier)
     if args.command == "list":
-        list_issues(args.all)
+        list_issues(args.all, args.project)
 
 
 if __name__ == "__main__":
