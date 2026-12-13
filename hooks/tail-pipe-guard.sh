@@ -25,6 +25,62 @@
 set -u
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/_guard.sh"
 
+strip_heredoc_bodies() {
+  awk '
+    skipUntil != "" { line = $0; sub(/^[ \t]+/, "", line); if (line == skipUntil) skipUntil = ""; next }
+    {
+      print
+      opener = $0
+      gsub(/<<</, "", opener)
+      if (opener !~ /\(\(/ && match(opener, /<<-?[ \t]*["\x27]?[A-Za-z_][A-Za-z0-9_]*/)) {
+        tag = substr(opener, RSTART, RLENGTH)
+        sub(/^<<-?[ \t]*["\x27]?/, "", tag)
+        skipUntil = tag
+      }
+    }
+  ' <<<"$1"
+}
+
+join_continued_lines() {
+  awk '
+    buffered != "" { $0 = buffered $0 }
+    /\\$/ { sub(/\\$/, ""); buffered = $0; next }
+    /\|[ \t]*$/ && !/\|\|[ \t]*$/ { buffered = $0 " "; next }
+    { buffered = ""; print }
+    END { if (buffered != "") print buffered }
+  ' <<<"$1"
+}
+
+strip_stage_prefix() {
+  local stage=$1 previous
+  local quote="'"
+  local assignment="[A-Za-z_][A-Za-z0-9_]*=(\"[^\"]*\"|$quote[^$quote]*$quote|[^[:space:]]*)[[:space:]]+"
+  local wrapper='(if|then|else|elif|do|while|until|!|time|env|nohup|exec|command|builtin|sudo|nice|xargs)[[:space:]]+(-[^[:space:]]+[[:space:]]+)*'
+  stage=$(sed -E 's/^[[:space:](){]+//' <<<"$stage")
+  while [[ "$stage" != "$previous" ]]; do
+    previous=$stage
+    stage=$(sed -E "s/^($assignment|$wrapper)//" <<<"$stage")
+  done
+  printf '%s' "$stage"
+}
+
+pipes_app_process_into_tail() {
+  local pipeline stage firstWord runnerSeen
+  local appRunner='^(bun|bunx|node|npx|tsx|npm|pnpm|yarn|tsc|vitest|jest|next)$'
+  while IFS= read -r pipeline; do
+    runnerSeen=false
+    while IFS= read -r stage; do
+      stage=$(strip_stage_prefix "$stage")
+      firstWord=${stage%%[[:space:]]*}
+      firstWord=${firstWord##*/}
+      [[ "$runnerSeen" == "true" && "$firstWord" =~ ^(tail|head)$ ]] && return 0
+      [[ "$firstWord" =~ $appRunner ]] && runnerSeen=true
+      [[ "$firstWord" =~ ^(bash|sh|zsh|eval)$ && "$stage" =~ [[:space:]\'\"](bun|bunx|node|npx|tsx|npm|pnpm|yarn|tsc|vitest|jest|next)([[:space:]\'\"]|$) ]] && runnerSeen=true
+    done < <(tr '|' '\n' <<<"$pipeline")
+  done < <(sed -E 's/[0-9]*>&[0-9-]*//g; s/&>/>/g; s/\|&/|/g; s/&&|\|\||;|&/\n/g' <<<"$(join_continued_lines "$(strip_heredoc_bodies "$1")")")
+  return 1
+}
+
 check_tail_pipe() {
   guard_is_bash || return 0
   local cmd=$GUARD_CMD
@@ -40,9 +96,7 @@ check_tail_pipe() {
     guard_deny "Backgrounded pipe into tail/head hangs after the real command exits (pipe write end stays open, no EOF — Shell Gotchas, ~/.claude/CLAUDE.md). Background the bare command with no trailing pipe and read its output file, or redirect to a file and tail the file in a separate call."
   fi
 
-  local isAppProcess=false
-  grep -Eq '(^|[[:space:];&|(])(bun|bunx|node|npx|tsx|npm|pnpm|yarn|tsc|vitest|jest|next)([[:space:]]|$)' <<<"$cmd" && isAppProcess=true
-  if [[ "$isAppProcess" == "true" && "$pipesToTail" == "true" ]]; then
+  if pipes_app_process_into_tail "$cmd"; then
     guard_deny "Never pipe an app process (bun run script, bun test, node, …) into tail/head (Shell Gotchas, ~/.claude/CLAUDE.md): tail buffers until EOF so you see nothing while it runs, the timeout fires, the command auto-backgrounds, and the pipe hangs forever. Run it plain foreground; output too big → cmd > out.log 2>&1, then grep/tail the file in a separate call."
   fi
 
