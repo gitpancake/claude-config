@@ -118,8 +118,8 @@ with `gh pr edit --body-file … --attach …`, then runs the repo's evidence ch
 has one. It returns at most 15 lines: the environment it used, each step marked pass or
 fail with one line of what was seen, and the count of image references in the body that
 are not `https://` URLs, which must be 0; `lane-done.sh` refuses a body with such a
-reference. The lane never `Read`s a screenshot itself; the subagent only moves the work
-out of the lane's context. A failed step is the lane's to fix: fix, push, re-dispatch it.
+reference. The lane never `Read`s a screenshot itself. The screenshots and steps always
+end up in the PR body. A failed step is the lane's to fix: fix, push, re-dispatch it.
 
 **Browser = the repo's Playwright, always.** Never Claude in Chrome (`mcp__claude-in-chrome__*`):
 `claude-lane` launches with `--no-chrome`, and uploads go through `gh pr edit --attach`.
