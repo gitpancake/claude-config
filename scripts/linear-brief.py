@@ -312,8 +312,9 @@ def link(brief, identifier):
 
 def project_name_for_list(project):
     if project:
-        if not (TICKETS_ROOT / project).is_dir():
-            known = ", ".join(sorted(entry.name for entry in TICKETS_ROOT.iterdir() if entry.is_dir()))
+        known_folders = sorted(entry.name for entry in TICKETS_ROOT.iterdir() if entry.is_dir()) if TICKETS_ROOT.is_dir() else []
+        if project not in known_folders:
+            known = ", ".join(known_folders)
             fail(f"no tickets folder '{project}' under {TICKETS_ROOT}; known: {known}")
         return project
     tickets_dir = Path(os.environ.get("TICKETS_DIR", ""))

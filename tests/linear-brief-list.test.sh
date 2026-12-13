@@ -16,6 +16,14 @@ else
   failures=$((failures + 1))
 fi
 
+output=$(HOME="$sandbox" LINEAR_API_KEY=x LINEAR_TEAM_KEY=T TICKETS_DIR= python3 "$script" list --project .. 2>&1)
+if [[ $output == *"no tickets folder '..'"* ]]; then
+  echo "ok - path-like project name is rejected"
+else
+  echo "not ok - traversal: $output"
+  failures=$((failures + 1))
+fi
+
 output=$(HOME="$sandbox" LINEAR_API_KEY=x LINEAR_TEAM_KEY=T TICKETS_DIR= python3 "$script" list 2>&1)
 if [[ $output == *"not project-scoped"* ]]; then
   echo "ok - bare list still needs a project-scoped TICKETS_DIR"
