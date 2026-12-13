@@ -152,7 +152,7 @@ To use a different tracker, replace `scripts/linear-brief.py` with a script that
 
 ## Hooks
 
-Registered in `settings.json`. The four guards run through one dispatcher, `hook-dispatch.sh`, driven by `hooks/guards.json`, where each can be turned off.
+Registered in `settings.json`. The five guards run through one dispatcher, `hook-dispatch.sh`, driven by `hooks/guards.json`, where each can be turned off.
 
 | Hook | Event | What it does |
 | --- | --- | --- |
