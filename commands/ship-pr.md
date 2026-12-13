@@ -11,12 +11,14 @@ Commit → push → PR → `/code-review` on the branch diff (see
 
 ## 0. Pre-flight (parallel)
 
-Run in parallel and cache outputs — §2.5 + §3 reuse, never re-run:
+First `git fetch origin <base>` (`<base>` = `main`, or the parent for `*/slice-N`
+branches), so `origin/<base>` is current. Then run in parallel and cache outputs — §2.5 +
+§3 reuse, never re-run (§2 refreshes `LOG_LINES` + `DIFF_STAT` if it rebases):
 - `git status --porcelain`
 - `git branch --show-current`
 - `git rev-parse --abbrev-ref --symbolic-full-name @{u}` (allow failure)
-- `git log --oneline origin/main..HEAD` → `LOG_LINES`
-- `git diff --stat origin/main...HEAD` → `DIFF_STAT`
+- `git log --oneline origin/<base>..HEAD` → `LOG_LINES`
+- `git diff --stat origin/<base>...HEAD` → `DIFF_STAT`
 - `gh pr view --json number,url,state,title 2>/dev/null`
 
 **Stop conditions** (report, wait):
@@ -44,8 +46,21 @@ aimed at an unpushed slice) → squash them into the slice they correct first
 
 ## 2. Push
 
-`git push -u origin HEAD`. Rejected → `git pull --rebase`, resolve, push again. Surface
-conflicts; don't resolve silently.
+**Rebase before the first push.** A squash merge can silently undo a change that merged
+into the base while this branch was open (a whole-file rewrite merges "clean"), and only a
+rebase puts the lost line in the diff `/code-review` reads.
+
+1. No upstream (§0 `@{u}` empty), `<base>` is `main`, and the branch is behind
+   `origin/main` → `git rebase origin/main`. Otherwise skip: a stacked `*/slice-N` branch
+   would replay its parent's old commits, and a pushed branch is `/rebase-all`'s job.
+2. Conflicts: resolve and escalate by the rules in `commands/rebase.md` §4 (trivial →
+   resolve; anything else → stop, surface the files, do not push).
+3. After a rebase, re-run the `LOG_LINES` and `DIFF_STAT` commands from §0. `/code-review`
+   in §4 reviews the rebased diff. A clean replay needs no local re-verify.
+
+Then `git push -u origin HEAD`. Branch already pushed → never force-push without the
+confirmation `commands/rebase.md` §5 requires. Rejected → `git pull --rebase`, resolve,
+push again. Surface conflicts; don't resolve silently.
 
 ## 3. PR body — repo template first, always
 

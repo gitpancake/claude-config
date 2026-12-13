@@ -182,7 +182,9 @@ loop).
    `git commit --fixup` + `GIT_SEQUENCE_EDITOR=true git rebase --autosquash`). Never squash
    after the PR is open.
 
-Then `/ship-pr`.
+Then `/ship-pr`. It fetches the base and rebases the branch onto it before the first push, so
+`/code-review` sees the diff as it will merge; a conflict that is not trivial stops the lane
+(`commands/rebase.md` §4).
 
 ## Review loop (after `/ship-pr`)
 
