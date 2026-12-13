@@ -152,7 +152,7 @@ To use a different tracker, replace `scripts/linear-brief.py` with a script that
 
 ## Hooks
 
-Registered in `settings.json`. The four guards run through one dispatcher, `hook-dispatch.sh`, driven by `hooks/guards.json`, where each can be turned off.
+Registered in `settings.json`. The five guards run through one dispatcher, `hook-dispatch.sh`, driven by `hooks/guards.json`, where each can be turned off.
 
 | Hook | Event | What it does |
 | --- | --- | --- |
@@ -160,6 +160,7 @@ Registered in `settings.json`. The four guards run through one dispatcher, `hook
 | `pg-set-guard.sh` | PreToolUse | Blocks session-level `SET` through `psql`; on a pooled connection it leaks into the live app. |
 | `worktree-write-guard.sh` | PreToolUse | Blocks a lane writing outside its own worktree. |
 | `lane-main-guard.sh` | PreToolUse | Stops a lane checking out `main`. |
+| `push-main-guard.sh` | PreToolUse | Denies any `git push` whose destination is `main`/`master` (`HEAD:main`, `+x:main`, `refs/heads/main`), in lanes and the cockpit. |
 | `debug-router.sh` | UserPromptSubmit | Routes "why is this failing" prompts to `/why-failing` or the `diagnose` skill. |
 | `clear-handoff.sh` | SessionEnd | Writes a handoff document when you `/clear` a long session. |
 
