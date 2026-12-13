@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Fixture for tail-pipe-guard.sh. Run: bash hooks/tests/tail-pipe-guard.test.sh
 set -u
 hook=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../tail-pipe-guard.sh
 fails=0
@@ -23,6 +22,16 @@ run allow "runner as grep argument"    'grep node file | head'
 run allow "runner in a later command"  'echo a | head; node -e 1'
 run allow "heredoc body"               $'cat <<EOF\nbun test | tail\nEOF'
 run allow "quoted heredoc body"        $'cat <<\'EOF\'\nbun test | tail\nEOF'
+run deny  "time wrapper"               'time bun test | tail'
+run deny  "env wrapper"                'env FOO=1 bun test | tail'
+run deny  "quoted assignment"          'FOO="a b" bunx x | tail'
+run deny  "path runner"                './node_modules/.bin/vitest | tail'
+run deny  "stderr merged"              'bun test 2>&1 | tail'
+run deny  "trailing pipe continues"    $'bun test |\n  tail -20'
+run deny  "backslash continuation"     $'bun test \\\n  | tail'
+run deny  "here-string then runner"    $'cat <<<"foo"\nbun test | tail'
+run deny  "dash heredoc ends"          $'cat <<-EOF\n\tx\n\tEOF\nbun test | tail'
+run allow "background then unrelated"  'bun dev & echo hi | head'
 run deny  "tail -f unchanged"          'tail -f x.log'
 
 exit $((fails > 0))
