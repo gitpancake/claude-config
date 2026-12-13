@@ -116,10 +116,10 @@ manual-testing doc end to end: it brings up the test environment, drives Playwri
 every PNG back, writes the manual-testing section and uploads the PNGs into the PR body
 with `gh pr edit --body-file … --attach …`, then runs the repo's evidence check when it
 has one. It returns at most 15 lines: the environment it used, each step marked pass or
-fail with one line of what was seen, and the count of attachment URLs in the body. The
-lane never `Read`s a screenshot itself. The screenshots and steps always end up in the PR
-body; the subagent only moves the work out of the lane's context. A failed step is the
-lane's to fix: fix, push, and dispatch the subagent again for the steps that failed.
+fail with one line of what was seen, and the count of image references in the body that
+are not `https://` URLs, which must be 0; `lane-done.sh` refuses a body with such a
+reference. The lane never `Read`s a screenshot itself. The screenshots and steps always
+end up in the PR body. A failed step is the lane's to fix: fix, push, re-dispatch it.
 
 **Browser = the repo's Playwright, always.** Never Claude in Chrome (`mcp__claude-in-chrome__*`):
 `claude-lane` launches with `--no-chrome`, and uploads go through `gh pr edit --attach`.
