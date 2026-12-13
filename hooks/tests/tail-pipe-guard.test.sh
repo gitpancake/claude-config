@@ -32,6 +32,12 @@ run deny  "backslash continuation"     $'bun test \\\n  | tail'
 run deny  "here-string then runner"    $'cat <<<"foo"\nbun test | tail'
 run deny  "dash heredoc ends"          $'cat <<-EOF\n\tx\n\tEOF\nbun test | tail'
 run allow "background then unrelated"  'bun dev & echo hi | head'
+run deny  "inside for loop"            'for i in 1 2; do bun test | tail; done'
+run deny  "inside if"                  'if true; then bun test | tail; fi'
+run deny  "negated"                    '! bun test | tail'
+run deny  "bash -c wrapper"            "bash -c 'bun test' | tail"
+run deny  "single-quoted assignment"   "FOO='a b' bun test | tail"
+run deny  "xargs with flags"           'cat f | xargs -n1 node | tail'
 run deny  "tail -f unchanged"          'tail -f x.log'
 
 exit $((fails > 0))

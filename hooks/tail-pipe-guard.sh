@@ -53,8 +53,9 @@ join_continued_lines() {
 
 strip_stage_prefix() {
   local stage=$1 previous
-  local assignment='[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|\x27[^\x27]*\x27|[^[:space:]]*)[[:space:]]+'
-  local wrapper='(time|env|nohup|exec|command|builtin|sudo|nice|xargs)[[:space:]]+'
+  local quote="'"
+  local assignment="[A-Za-z_][A-Za-z0-9_]*=(\"[^\"]*\"|$quote[^$quote]*$quote|[^[:space:]]*)[[:space:]]+"
+  local wrapper='(if|then|else|elif|do|while|until|!|time|env|nohup|exec|command|builtin|sudo|nice|xargs)[[:space:]]+(-[^[:space:]]+[[:space:]]+)*'
   stage=$(sed -E 's/^[[:space:](){]+//' <<<"$stage")
   while [[ "$stage" != "$previous" ]]; do
     previous=$stage
@@ -74,6 +75,7 @@ pipes_app_process_into_tail() {
       firstWord=${firstWord##*/}
       [[ "$runnerSeen" == "true" && "$firstWord" =~ ^(tail|head)$ ]] && return 0
       [[ "$firstWord" =~ $appRunner ]] && runnerSeen=true
+      [[ "$firstWord" =~ ^(bash|sh|zsh|eval)$ && "$stage" =~ [[:space:]\'\"](bun|bunx|node|npx|tsx|npm|pnpm|yarn|tsc|vitest|jest|next)([[:space:]\'\"]|$) ]] && runnerSeen=true
     done < <(tr '|' '\n' <<<"$pipeline")
   done < <(sed -E 's/[0-9]*>&[0-9-]*//g; s/&>/>/g; s/\|&/|/g; s/&&|\|\||;|&/\n/g' <<<"$(join_continued_lines "$(strip_heredoc_bodies "$1")")")
   return 1
