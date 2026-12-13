@@ -11,7 +11,9 @@ Commit → push → PR → `/code-review` on the branch diff (see
 
 ## 0. Pre-flight (parallel)
 
-Run in parallel and cache outputs — §2.5 + §3 reuse, never re-run:
+First `git fetch origin <base>` (`<base>` = `main`, or the parent for `*/slice-N`
+branches), so `origin/<base>` is current. Then run in parallel and cache outputs — §2.5 +
+§3 reuse, never re-run (§2 refreshes `LOG_LINES` + `DIFF_STAT` if it rebases):
 - `git status --porcelain`
 - `git branch --show-current`
 - `git rev-parse --abbrev-ref --symbolic-full-name @{u}` (allow failure)
@@ -44,8 +46,20 @@ aimed at an unpushed slice) → squash them into the slice they correct first
 
 ## 2. Push
 
-`git push -u origin HEAD`. Rejected → `git pull --rebase`, resolve, push again. Surface
-conflicts; don't resolve silently.
+**Rebase before the first push.** A squash merge can silently undo a change that merged
+into the base while this branch was open (a whole-file rewrite merges "clean"), and only a
+rebase puts the lost line in the diff `/code-review` reads.
+
+1. Branch not yet on the remote and behind `origin/<base>` → `git rebase origin/<base>`.
+   Already up to date → skip.
+2. Conflicts: resolve and escalate by the rules in `commands/rebase.md` §4 (trivial →
+   resolve; anything else → stop, surface the files, do not push).
+3. After a rebase, re-run the `LOG_LINES` and `DIFF_STAT` commands from §0. `/code-review`
+   in §4 reviews the rebased diff. A clean replay needs no local re-verify.
+
+Then `git push -u origin HEAD`. Branch already pushed → never force-push without the
+confirmation `commands/rebase.md` §5 requires. Rejected → `git pull --rebase`, resolve,
+push again. Surface conflicts; don't resolve silently.
 
 ## 3. PR body — repo template first, always
 
