@@ -43,9 +43,18 @@ for cwd in "$lane" "$cockpit"; do
   run deny  "$where git --git-dir"             "$cwd" 'git --git-dir=/x/.git push origin HEAD:main'
   run allow "$where remote named main"         "$cwd" 'git push main feature'
   run allow "$where push-option value"         "$cwd" 'git push --push-option=x:main origin feature'
+  run deny  "$where backslash refspec"         "$cwd" 'git push origin HEAD:\main'
+  run deny  "$where backtick wrapped"          "$cwd" '`git push origin HEAD:main`'
+  run deny  "$where --all"                     "$cwd" 'git push --all origin'
+  run deny  "$where --mirror"                  "$cwd" 'git push --mirror origin'
+  run allow "$where bare push on feature"      "$cwd" 'git push'
   run allow "$where push tag"                  "$cwd" 'git push origin v1.0'
   run allow "$where non-push mention"          "$cwd" 'echo "git push origin HEAD:main is denied" > note.md'
   run allow "$where pull main"                 "$cwd" 'git pull origin main'
 done
+
+git -C "$cockpit" init -q -b main
+run deny  'bare push while on main'            "$cockpit" 'git push'
+run deny  'push origin while on main'          "$cockpit" 'git push origin'
 
 echo; [[ $fails -eq 0 ]] && echo "all passed" || { echo "$fails failed"; exit 1; }
