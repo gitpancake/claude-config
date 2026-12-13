@@ -27,6 +27,13 @@
       "check": "check_lane_main",
       "scope": "lane",
       "isEnabled": true
+    },
+    {
+      "name": "push-main",
+      "file": "push-main-guard.sh",
+      "check": "check_push_main",
+      "scope": "all",
+      "isEnabled": true
     }
   ]
 }
