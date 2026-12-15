@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-labelledby="title desc">
+  <title id="title">claude-config</title>
+  <desc id="desc">Files in the repo on the left, each linked by an arrow to the same name in the home Claude folder on the right, where a private overlay also sits untracked.</desc>
+  <defs>
+    <linearGradient id="backdrop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b1522"/>
+      <stop offset="1" stop-color="#130910"/>
+    </linearGradient>
+    <filter id="lift" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="360" rx="20" fill="url(#backdrop)"/>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
+    <text x="72" y="150" font-size="54" font-weight="700" fill="#fbeff3"><tspan fill="#fb7185">/</tspan>claude-config</text>
+    <text x="74" y="200" font-size="22" fill="#d9b6c2">A Claude Code setup you can clone.</text>
+    <text x="74" y="252" font-size="17" fill="#8f6b78">commands · skills · agents · hooks · scripts</text>
+  </g>
+
+  <g filter="url(#lift)">
+    <rect x="700" y="52" width="216" height="256" rx="10" fill="#1c0d16" stroke="#4d2a3a"/>
+    <rect x="1004" y="52" width="216" height="256" rx="10" fill="#1c0d16" stroke="#4d2a3a"/>
+  </g>
+  <rect x="1016" y="258" width="192" height="38" rx="6" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5 4"/>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
+    <text x="718" y="80" font-size="13" fill="#8f6b78">this repo</text>
+    <text x="1022" y="80" font-size="13" fill="#8f6b78">~/.claude</text>
+    <g font-size="15">
+      <text x="718" y="112" fill="#fbeff3">CLAUDE.md</text>
+      <text x="1022" y="112" fill="#fda4af">CLAUDE.md</text>
+      <text x="718" y="144" fill="#fbeff3">commands/</text>
+      <text x="1022" y="144" fill="#fda4af">commands/</text>
+      <text x="718" y="176" fill="#fbeff3">skills/</text>
+      <text x="1022" y="176" fill="#fda4af">skills/</text>
+      <text x="718" y="208" fill="#fbeff3">hooks/</text>
+      <text x="1022" y="208" fill="#fda4af">hooks/</text>
+      <text x="718" y="240" fill="#fbeff3">settings.json</text>
+      <text x="1022" y="240" fill="#fda4af">settings.json</text>
+      <text x="1028" y="282" fill="#fbbf24">.env · local/</text>
+    </g>
+    <text x="718" y="282" font-size="13" fill="#8f6b78">nothing private</text>
+  </g>
+
+  <g stroke="#fb7185" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M928 107 H990"/>
+    <path d="M982 101 L990 107 L982 113"/>
+    <path d="M928 139 H990"/>
+    <path d="M982 133 L990 139 L982 145"/>
+    <path d="M928 171 H990"/>
+    <path d="M982 165 L990 171 L982 177"/>
+    <path d="M928 203 H990"/>
+    <path d="M982 197 L990 203 L982 209"/>
+    <path d="M928 235 H990"/>
+    <path d="M982 229 L990 235 L982 241"/>
+  </g>
+</svg>
