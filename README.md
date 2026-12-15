@@ -218,6 +218,7 @@ Registered in `settings.json`. The five guards run through one dispatcher, `hook
 | `fireworks` | Fireworks AI, OpenAI-compatible |
 | `buffer` | Buffer, GraphQL |
 | `wise` | Wise, read-only |
+| `pypi` | PyPI uploads with project-scoped tokens, through `scripts/pypi-publish.sh` |
 
 Several of these reach production systems or real money. Each skill states its own rule for writes, and the default is read first, then confirm.
 
@@ -226,6 +227,7 @@ Several of these reach production systems or real money. Each skill states its o
 | Script | What it does |
 | --- | --- |
 | `linear-brief.py` | The bridge between Linear issues and brief files. |
+| `pypi-publish.sh` | Builds, checks and uploads a Python package to PyPI, choosing a project-scoped token. Used by the `pypi` skill. |
 | `langsmith.py`, `axiom.py`, `granola.py`, `pocket.py`, `buffer.py` | Thin API clients, standard library only. |
 | `granola-tix-review.py` | Reviews meeting transcripts against open tickets and suggests changes. |
 | `git-watch.py` | A live pane of commits across your repos. |
@@ -295,6 +297,7 @@ Install first: two of the guard tests call the hooks through `~/.claude/hooks/`.
 | `tests/install-overlay.test.sh` | How `install.sh` merges and absorbs settings. |
 | `tests/lane-code-review.test.sh` | That lanes keep the bundled `code-review` and `simplify` skills. |
 | `tests/linear-brief-list.test.sh` | `linear-brief.py list --project`. |
+| `tests/pypi-publish.test.sh` | Which token variable `pypi-publish.sh` picks for a project. |
 | `hooks/tests/*.test.sh` | The guards and the debug router. |
 
 `hooks/tests/guard-cases.sh`, the golden-output harness, is not part of that loop. It needs `GUARD_TEST_REPO` set to a repo that has a lane.
