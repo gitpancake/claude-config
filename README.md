@@ -1,43 +1,29 @@
-# claude-config
+<p align="center">
+  <img src="docs/banner.svg" alt="claude-config: a Claude Code setup you can clone" width="100%">
+</p>
 
-A complete, opinionated setup for [Claude Code](https://claude.com/claude-code): global instructions, slash commands, skills, subagents, safety hooks and helper scripts, kept in one repo and symlinked into `~/.claude`.
+<p align="center">
+  <a href="https://github.com/gitpancake/claude-config/actions/workflows/ci.yml"><img src="https://github.com/gitpancake/claude-config/actions/workflows/ci.yml/badge.svg?branch=main" alt="ci"></a>
+  <a href="https://github.com/gitpancake/claude-config/releases"><img src="https://img.shields.io/github/v/release/gitpancake/claude-config?sort=semver&label=version" alt="version"></a>
+  <img src="https://img.shields.io/badge/bash_%2B_python_3-standard_library_only-blue" alt="bash and Python 3, standard library only">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/gitpancake/claude-config" alt="MIT licence"></a>
+</p>
+
+A complete, opinionated setup for [Claude Code](https://claude.com/claude-code), kept in one repo and symlinked into `~/.claude`.
 
 It is built around one workflow. You write a ticket as a brief, a parallel agent picks it up in its own git worktree, and it carries the work through to a reviewed pull request while you do something else.
 
-Nothing personal lives here. Keys, account ids and anything about you stay in two untracked places on your machine, and a pre-commit check refuses a commit that would leak them.
+- **One install.** `install.sh` links global instructions, commands, skills, subagents, hooks and scripts into place. Run it again at any time.
+- **It never deletes your files.** Anything it would replace is moved to a backup folder first.
+- **Nothing personal in the repo.** Keys and account facts live in two untracked places, and a pre-commit check refuses a commit that would leak them.
+- **Guards, not good intentions.** Hooks block tool calls that are known to go wrong, such as a push to `main`.
+- **Yours to change.** Every piece is a plain file. Delete what you do not want.
 
-## Contents
+**Contents:** [Quick start](#quick-start) · [What you get](#what-you-get) · [How it works](#how-it-works) · [Your private overlay](#your-private-overlay) · [The workflow](#the-workflow) · [Hooks](#hooks) · [Skills](#skills) · [Scripts](#scripts) · [Making it yours](#making-it-yours) · [Uninstall](#uninstall) · [Contributing](#contributing) · [Releases](#releases) · [Tests](#tests) · [Related projects](#related-projects) · [Licence](#licence)
 
-- [What you get](#what-you-get)
-- [Requirements](#requirements)
-- [Install](#install)
-- [How it is laid out](#how-it-is-laid-out)
-- [Your private overlay](#your-private-overlay)
-- [The workflow](#the-workflow)
-- [Hooks](#hooks)
-- [Skills](#skills)
-- [Scripts](#scripts)
-- [Making it yours](#making-it-yours)
-- [Uninstall](#uninstall)
-- [Related projects](#related-projects)
-- [Contributing](#contributing)
-- [License](#license)
+## Quick start
 
-## What you get
-
-| Piece | Where | What it does |
-| --- | --- | --- |
-| Global instructions | `CLAUDE.md` | Rules loaded into every session: verify before stating, diagnose from evidence, code quality, cost discipline, git workflow. |
-| Slash commands | `commands/` | 13 commands that run the ticket-to-PR workflow. |
-| Skills | `skills/` | 13 skills: working methods (`tdd`, `diagnose`, `handoff`) and API guides for services with no good CLI. |
-| Subagents | `agents/` | `backend`, `frontend`, `infra`, `bugfinder`. |
-| Hooks | `hooks/` | Guards that block known-bad tool calls, plus context and handoff automation. |
-| Scripts | `scripts/` | Thin API clients and maintenance scripts, called by the commands and skills. |
-| Settings | `settings.json`, `lane-settings.json` | Hook registration, permissions, statusline; a slimmer profile for autonomous lanes. |
-| Statusline | `statusline-command.sh` | Context-window bar and rate-limit warnings. |
-| Docs | `docs/` | The lane protocol, design principles, retro template. |
-
-## Requirements
+You need:
 
 - Claude Code
 - `bash`, `git`, `jq`, `python3` (standard library only)
@@ -47,7 +33,7 @@ Nothing personal lives here. Keys, account ids and anything about you stay in tw
 
 macOS and Linux both work. The LaunchAgents are macOS only and are off unless you ask for them.
 
-## Install
+Read `CLAUDE.md` and `settings.json` before you install. They change how every Claude Code session on your machine behaves. See [Making it yours](#making-it-yours).
 
 ```bash
 git clone https://github.com/gitpancake/claude-config ~/.claude-config
@@ -73,7 +59,21 @@ Optional, macOS only:
 
 This installs three LaunchAgents. **One of them deletes session transcripts older than 14 days** from `~/.claude/projects/`, another prunes old plans, and the third reaps dead lanes. The plan pruner works on `~/.claude/plans/`; if that folder does not exist, `scripts/prune-plans.sh` prunes nothing and exits 0. Read `launchd/` before turning it on.
 
-## How it is laid out
+## What you get
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Global instructions | `CLAUDE.md` | Rules loaded into every session: verify before stating, diagnose from evidence, code quality, cost discipline, git workflow. |
+| Slash commands | `commands/` | 13 commands that run the ticket-to-PR workflow. |
+| Skills | `skills/` | 13 skills: working methods (`tdd`, `diagnose`, `handoff`) and API guides for services with no good CLI. |
+| Subagents | `agents/` | `backend`, `frontend`, `infra`, `bugfinder`. |
+| Hooks | `hooks/` | Guards that block known-bad tool calls, plus context and handoff automation. |
+| Scripts | `scripts/` | Thin API clients and maintenance scripts, called by the commands and skills. |
+| Settings | `settings.json`, `lane-settings.json` | Hook registration, permissions, statusline; a slimmer profile for autonomous lanes. |
+| Statusline | `statusline-command.sh` | Context-window bar and rate-limit warnings. |
+| Docs | `docs/` | The lane protocol, design principles, retro template, self-audit schema. |
+
+## How it works
 
 Claude Code reads and writes `~/.claude`. That folder also fills up with transcripts, memory, caches and session state, none of which belong in git. So this repo is not `~/.claude`. It sits beside it, and the installer links each tracked file into place:
 
@@ -96,6 +96,24 @@ Claude Code reads and writes `~/.claude`. That folder also fills up with transcr
 ```
 
 Everything refers to itself through `~/.claude/...`, never through the clone path. An edit in the repo is live at once; `CLAUDE.md` is read at session start, a hook on its next event, and `settings.json` after a restart.
+
+```mermaid
+flowchart LR
+    repo["this repo<br/>tracked files"] -->|"install.sh<br/>symlinks"| home["~/.claude"]
+    shared["settings.json"] --> merge["install.sh<br/>merge"]
+    local["~/.claude/local/settings.json<br/>your overlay"] --> merge
+    merge --> live["~/.claude/settings.json"]
+    env["~/.claude/.env<br/>your keys"] -.->|"read by scripts and skills"| home
+    home --> claude["Claude Code"]
+    live --> claude
+```
+
+1. `install.sh` links `CLAUDE.md`, `docs/`, `lane-bin/` and a few single files into `~/.claude`, then every entry of `agents/`, `commands/`, `hooks/`, `scripts/` and `skills/`. `bin/*` goes to `~/.local/bin`.
+2. A real file in the way is moved to `~/.claude/backups/claude-config-<timestamp>/` before the link is made.
+3. It copies `local.example/*` into `~/.claude/local/` and `.env.example` to `~/.claude/.env`, but only where those files do not exist yet. The new `.env` is set to mode 600.
+4. It writes `~/.claude/settings.json` and `~/.claude/lane-settings.json`. With no overlay file, each is a symlink to the repo copy. With one, each is the repo copy merged with your overlay.
+5. It points the clone's `core.hooksPath` at `.githooks`, so the leak check runs before each commit you make in the clone.
+6. With `--launchd` on macOS, it installs the three LaunchAgents.
 
 ## Your private overlay
 
@@ -131,6 +149,16 @@ Three limits. A value you remove in the app comes back if the shared `settings.j
 
 Linear is the tracker. A ticket is one issue, and its description is the brief. Each issue has a working copy on disk under `~/.claude/tickets/<project>/<area>/<slug>.md`, which is what an agent reads. `scripts/linear-brief.py` moves briefs between the two.
 
+```mermaid
+flowchart LR
+    idea["a problem,<br/>in your words"] -->|"/scope"| issue["Linear issue<br/>+ brief on disk"]
+    issue -->|"/pickup"| lane["lane: one agent,<br/>one worktree"]
+    lane -->|"/ship-pr"| pr["pull request"]
+    pr -->|"/code-review"| fix["fixes pushed"]
+    fix --> green["CI green,<br/>lane stops"]
+    pr -.->|"/address-feedback"| lane
+```
+
 | Command | What it does |
 | --- | --- |
 | `/scope <problem>` | Turns free text into an engineered brief and files it as an issue. Large work becomes an epic with child stories and a dependency order. |
@@ -165,8 +193,6 @@ Registered in `settings.json`. The five guards run through one dispatcher, `hook
 | `clear-handoff.sh` | SessionEnd | Writes a handoff document when you `/clear` a long session. |
 
 `settings.json` also registers `agent-state-*.sh`, `precheck-stop.sh`, `lane-ctx-nudge.sh` and `lane-reaper.sh`. Those ship with [wt-lanes](https://github.com/gitpancake/wt-lanes), which links them into `~/.claude/hooks/`.
-
-Tests for the guards are in `hooks/tests/`. Run each with `bash hooks/tests/<name>.test.sh`; they build their own fixtures. `guard-cases.sh`, the golden-output harness, still needs `GUARD_TEST_REPO` set to a repo that has a lane.
 
 ## Skills
 
@@ -206,6 +232,7 @@ Several of these reach production systems or real money. Each skill states its o
 | `redact_chatlogs.py` | **Destructive.** Redacts secrets in the `memory/` folders under `~/.claude/projects/` and **deletes every other file there**, transcripts included. Nothing calls it; read it before you run it. |
 | `check-personal.sh` | The leak check. |
 | `plan-lint.sh`, `prune-plans.sh`, `verify-clean.sh`, `self-audit.ts` | Maintenance, called by commands and LaunchAgents. |
+| `prune-lint-on-merge.sh` | Removes lint plans for tickets that just landed on `main`. Meant for a git post-merge hook. |
 
 `bin/claude-lane` is the launcher a lane runs under: no MCP servers, no background tasks, a hard timeout, and the slimmer `lane-settings.json`. `lane-bin/bun` wraps `bun` with a timeout inside lanes.
 
@@ -226,11 +253,6 @@ Several of these reach production systems or real money. Each skill states its o
 
 This removes every symlink that points into the repo and unloads the LaunchAgents. It leaves `~/.claude/.env`, `~/.claude/local/` and a generated `settings.json` alone. Files the installer set aside are still in `~/.claude/backups/`.
 
-## Related projects
-
-- [wt-lanes](https://github.com/gitpancake/wt-lanes): the worktree lane runner (`wt`, `wt-gc`, the agent board) these commands drive.
-- [tix](https://github.com/gitpancake/tix): a terminal explorer for the ticket tree.
-
 ## Contributing
 
 Issues and pull requests are welcome. Three rules:
@@ -239,6 +261,51 @@ Issues and pull requests are welcome. Three rules:
 2. Record only what you ran. If a call was not exercised, say so in the skill.
 3. `scripts/check-personal.sh` must pass.
 
-## License
+To add a command, skill or agent, add the file under `commands/`, `skills/<name>/` or `agents/` and run `install.sh` again to link it. To add a guard, write `hooks/<name>-guard.sh` with one `check_<name>` function, list it in `hooks/guards.json`, and add a test under `hooks/tests/`.
 
-[MIT](LICENSE)
+## Releases
+
+Versions follow [semantic versioning](https://semver.org/). The one line in the `VERSION` file is the source of truth.
+
+To cut a release:
+
+1. On a branch, change the number in `VERSION`.
+2. Open a pull request with that change and merge it.
+
+When the new version lands on `main` and CI passes, the workflow creates the `v0.2.0` tag and a GitHub release. The release notes list every pull request merged since the last release. If the version did not change, nothing happens. Nobody pushes a tag by hand.
+
+A release is a named point in history. Installing is still a `git clone`, and a clone of `main` gets you whatever is newest. To stay on a release, check out its tag.
+
+All releases are on the [releases page](https://github.com/gitpancake/claude-config/releases).
+
+## Tests
+
+The tests are plain bash scripts. Each builds its own fixtures and exits non-zero on a failure.
+
+```bash
+./install.sh
+for t in tests/*.test.sh hooks/tests/*.test.sh; do bash "$t"; done
+scripts/check-personal.sh
+```
+
+Install first: two of the guard tests call the hooks through `~/.claude/hooks/`.
+
+| Where | What it covers |
+| --- | --- |
+| `tests/install-overlay.test.sh` | How `install.sh` merges and absorbs settings. |
+| `tests/lane-code-review.test.sh` | That lanes keep the bundled `code-review` and `simplify` skills. |
+| `tests/linear-brief-list.test.sh` | `linear-brief.py list --project`. |
+| `hooks/tests/*.test.sh` | The guards and the debug router. |
+
+`hooks/tests/guard-cases.sh`, the golden-output harness, is not part of that loop. It needs `GUARD_TEST_REPO` set to a repo that has a lane.
+
+CI runs the same commands on a macOS runner for every push to `main` and every pull request, in `.github/workflows/ci.yml`. The tests do not pass on Linux yet: `tests/install-overlay.test.sh` reads a file mode with the BSD form of `stat`.
+
+## Related projects
+
+- [wt-lanes](https://github.com/gitpancake/wt-lanes): the worktree lane runner (`wt`, `wt-gc`, the agent board) these commands drive.
+- [tix](https://github.com/gitpancake/tix): a terminal explorer for the ticket tree.
+
+## Licence
+
+MIT. See [`LICENSE`](LICENSE).
