@@ -4,7 +4,7 @@ set -euo pipefail
 REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 PATTERNS_FILE="${PERSONAL_PATTERNS:-$HOME/.claude/local/personal-patterns}"
 HOME_PATH_PATTERN='/(Users|home)/[a-z0-9_.-]+/'
-SECRET_PATTERN='(sk-[A-Za-z0-9_-]{20,}|lin_api_[A-Za-z0-9]{10,}|pcsk_[A-Za-z0-9_]{10,}|fw_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})'
+SECRET_PATTERN='(sk-[A-Za-z0-9_-]{20,}|lin_api_[A-Za-z0-9]{10,}|pcsk_[A-Za-z0-9_]{10,}|fw_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|pypi-[A-Za-z0-9_-]{50,})'
 
 cd "$REPO_DIR"
 hits=""
