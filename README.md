@@ -299,7 +299,7 @@ Install first: two of the guard tests call the hooks through `~/.claude/hooks/`.
 
 `hooks/tests/guard-cases.sh`, the golden-output harness, is not part of that loop. It needs `GUARD_TEST_REPO` set to a repo that has a lane.
 
-CI runs the same commands on every push to `main` and every pull request, in `.github/workflows/ci.yml`.
+CI runs the same commands on a macOS runner for every push to `main` and every pull request, in `.github/workflows/ci.yml`. The tests do not pass on Linux yet: `tests/install-overlay.test.sh` reads a file mode with the BSD form of `stat`.
 
 ## Related projects
 
