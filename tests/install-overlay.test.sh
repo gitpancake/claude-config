@@ -210,6 +210,19 @@ fi
 expectJson "the symlink target holds the absorbed change" "$realOverlay" '.model == "picked-in-app"'
 expectCount "an absorb keeps the overlay's file mode" 640 "$(fileMode "$realOverlay")"
 
+resetSandbox
+runInstall
+rm "$fakeRepo/scripts/helper.py"
+runInstall
+if [[ -L "$fakeHome/.claude/scripts/helper.py" ]]; then
+  failures=$((failures + 1))
+  printf 'FAIL a script deleted from the repo leaves no dangling link\n'
+fi
+if [[ ! -L "$fakeHome/.claude/scripts/helper.sh" ]]; then
+  failures=$((failures + 1))
+  printf 'FAIL a script still in the repo stays linked\n'
+fi
+
 if (( failures > 0 )); then
   printf '%s failing case(s)\n' "$failures"
   exit 1

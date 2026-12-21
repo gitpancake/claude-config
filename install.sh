@@ -45,6 +45,18 @@ linkEach() {
     [[ -e "$entry" ]] || continue
     link "$entry" "$targetDir/$(basename "$entry")"
   done
+  pruneDanglingLinks "$sourceDir" "$targetDir"
+}
+
+pruneDanglingLinks() {
+  local sourceDir=$1 targetDir=$2
+  local staleLink
+  for staleLink in "$targetDir"/*; do
+    [[ -L "$staleLink" && ! -e "$staleLink" ]] || continue
+    [[ "$(readlink "$staleLink")" == "$sourceDir"/* ]] || continue
+    rm "$staleLink"
+    note "removed dangling link $(basename "$staleLink")"
+  done
 }
 
 hasSameJson() {
