@@ -39,7 +39,7 @@ Distill an evidence pack:
   source names them; an anonymous diarized turn (`SPEAKER_NN`, Granola `them`) may be
   name-inferred from attendees/self-intros but the citation must say `(speaker inferred)`.
 - Constraints + success criteria mentioned.
-- **Explicitly-deferred items** — who deferred, when (the `actions` sweep feeds this).
+- **Explicitly-deferred items** — who deferred, when (Granola action items feed this).
 - Contradictions: source vs source, or source vs `$ARGUMENTS`.
 
 Search misses and no traceable source → skip silently; §1 grills from scratch as before.
