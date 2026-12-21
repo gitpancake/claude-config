@@ -99,7 +99,7 @@ and it is where lanes get killed from the cockpit. A lane's Bash tool has no
 
 ## Tool Routing: Skills First, MCP Fallback
 
-Domain covered by a local skill or script → use it FIRST; MCP is the fallback, never the first reach. Mapping: Railway → `railway` skill, Linear → `scripts/linear-brief.py` then the `linear` skill, LangSmith → `scripts/langsmith.py`, Backblaze B2 → `backblaze`, Wise → `wise`, name.com DNS → `namecom`, PyPI → `pypi`, meetings → `scripts/granola.py`, reading → `scripts/pocket.py`, LinkedIn → `buffer`, gcloud → CLI direct via Bash (no MCP). Skills carry the auth quirks, response-shape handling, and cost discipline the raw MCP tools lack; MCP schemas also bloat context via ToolSearch. Only fall back to `mcp__*` when the skill path genuinely fails (missing capability, hard auth error) — and say so when you do. No skill covers the domain (Playwright) → MCP fine directly.
+Domain covered by a local skill or script → use it FIRST; MCP is the fallback, never the first reach. Mapping: Railway → `railway` skill, Linear → `scripts/linear-brief.py` then the `linear` skill, LangSmith → `scripts/langsmith.py`, Backblaze B2 → `backblaze`, Wise → `wise`, name.com DNS → `namecom`, PyPI → `pypi`, meetings → `scripts/granola.py`, LinkedIn → `buffer`, gcloud → CLI direct via Bash (no MCP). Skills carry the auth quirks, response-shape handling, and cost discipline the raw MCP tools lack; MCP schemas also bloat context via ToolSearch. Only fall back to `mcp__*` when the skill path genuinely fails (missing capability, hard auth error) — and say so when you do. No skill covers the domain (Playwright) → MCP fine directly.
 
 ## Shell Gotchas (zsh)
 

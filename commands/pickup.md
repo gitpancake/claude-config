@@ -46,28 +46,6 @@ uses (Linear id → slug → epic folder name) — don't re-implement the lookup
   epic → mention `/epic <epic-slug> <BASE>` confirms story order; proceed here only if they
   explicitly want this one child.
 
-## 2.3. Staleness check — only when scope may have drifted
-
-Scope drifts in meetings between /scope and /pickup. Gate on the brief itself: run the check
-only when its frontmatter carries `evidence: grounded` OR the file's mtime is older than 5
-days (`find "$BRIEF" -mtime +5`). Otherwise skip — the common fresh-ticket path spends
-nothing here.
-
-When gated in:
-
-```bash
-~/.claude/scripts/pocket.py search "<ticket title key terms>" --limit 5
-```
-
-A hit whose `recordingDate` postdates the issue's `updatedAt` and plausibly touches this
-scope → surface it and ask:
-
-> `<recordingTitle>` (`<date>`) discussed this after the brief was last edited —
-> `/rescope <TICKET>` first, or proceed as scoped?
-
-Wait for the answer. Misses, older hits, or gate not met → continue silently. This check
-never edits the brief — that's `/rescope`'s job.
-
 ## 3. Fold in context — only if `CONTEXT` non-empty
 
 Append to `BRIEF` under `## Local notes` (create that section at end of file if missing):

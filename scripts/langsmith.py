@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin LangSmith REST client — mirrors granola.py / pocket.py.
+"""Thin LangSmith REST client — mirrors granola.py.
 
 No MCP (the LangSmith MCP is frequently unauthed in-session), no re-deriving the
 API each time. Encodes the auth quirk, the runs/query gotchas, and the known

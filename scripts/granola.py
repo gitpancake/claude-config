@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin Granola Public API client — a thin passthrough, like pocket.py.
+"""Thin Granola Public API client — a thin passthrough.
 
 Auth: resolves GRANOLA_API_KEY from the environment, then ~/.claude/.env, then
 ~/.pi/.env. Bearer auth. Base: https://public-api.granola.ai/v1.
