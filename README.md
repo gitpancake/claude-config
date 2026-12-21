@@ -59,6 +59,8 @@ Optional, macOS only:
 
 This installs three LaunchAgents. **One of them deletes session transcripts older than 14 days** from `~/.claude/projects/`, another prunes old plans, and the third reaps dead lanes. The plan pruner works on `~/.claude/plans/`; if that folder does not exist, `scripts/prune-plans.sh` prunes nothing and exits 0. Read `launchd/` before turning it on.
 
+The lane reaper runs `wt-gc` under `/bin/bash`. If your lanes live under `~/Documents`, macOS blocks that folder until you add `/bin/bash` in System Settings → Privacy & Security → Full Disk Access. Without it the job sees no lanes and does nothing. To check, run `launchctl kickstart -k gui/$(id -u)/local.claude-wt-gc`, then read `~/.claude/logs/wt-gc.log`. A working run logs `DONE considered=N` with N above zero; a blocked run logs `WARN considered=0 — no lanes visible`.
+
 ## What you get
 
 | Piece | Where | What it does |
