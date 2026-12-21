@@ -24,26 +24,12 @@ No relevant context either → ask for a problem statement and stop.
 The brief's slots (Requirement / Context / Limitations / AC / Proof) get filled from
 evidence, not the user's recollection.
 
-**Discovery is automatic, not user-prompted.** Always run one semantic search of the
-transcript corpus on the distilled problem statement — this catches the meeting the user
-forgot discussed it:
-
-```bash
-~/.claude/scripts/pocket.py search "<problem statement key terms>" --limit 8
-```
-
-Results carry `recordingId`/`recordingTitle`/`relevanceScore` + speaker-labelled excerpts.
-A relevant hit → pull that recording's detail. Then pull anything the user named or the
-request traces to:
+Pull anything the user named or the request traces to:
 
 - **Granola** (`~/.claude/scripts/granola.py`): the meeting's note + action items. For who-said-what, use
   `granola.py transcript <id> --text` — the note detail's `transcript` field is null in
   practice; the transcript endpoint attributes each line (`me`/`them`, real names once
   speaker tags are set up).
-- **Pocket** (`~/.claude/scripts/pocket.py`): the verbatim transcript — the throwaway constraints
-  ("oh, and it has to…") live here, not in the summary. Also sweep
-  `pocket.py actions` across the topic's window: items shaped "not doing / later / v2"
-  are pre-cited Limitations candidates.
 - **The originating thread**, wherever the request came in (chat, email, an issue): quote
   the ask in the requester's own words.
 
@@ -53,7 +39,7 @@ Distill an evidence pack:
   source names them; an anonymous diarized turn (`SPEAKER_NN`, Granola `them`) may be
   name-inferred from attendees/self-intros but the citation must say `(speaker inferred)`.
 - Constraints + success criteria mentioned.
-- **Explicitly-deferred items** — who deferred, when (the `actions` sweep feeds this).
+- **Explicitly-deferred items** — who deferred, when (Granola action items feed this).
 - Contradictions: source vs source, or source vs `$ARGUMENTS`.
 
 Search misses and no traceable source → skip silently; §1 grills from scratch as before.

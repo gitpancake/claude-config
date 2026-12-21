@@ -230,7 +230,7 @@ Several of these reach production systems or real money. Each skill states its o
 | --- | --- |
 | `linear-brief.py` | The bridge between Linear issues and brief files. |
 | `pypi-publish.sh` | Builds, checks and uploads a Python package to PyPI, choosing a project-scoped token. Used by the `pypi` skill. |
-| `langsmith.py`, `axiom.py`, `granola.py`, `pocket.py`, `buffer.py` | Thin API clients, standard library only. |
+| `langsmith.py`, `axiom.py`, `granola.py`, `buffer.py` | Thin API clients, standard library only. |
 | `granola-tix-review.py` | Reviews meeting transcripts against open tickets and suggests changes. |
 | `git-watch.py` | A live pane of commits across your repos. |
 | `redact_chatlogs.py` | **Destructive.** Redacts secrets in the `memory/` folders under `~/.claude/projects/` and **deletes every other file there**, transcripts included. Nothing calls it; read it before you run it. |

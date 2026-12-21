@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin Axiom API client — mirrors granola.py / pocket.py / langsmith.py.
+"""Thin Axiom API client — mirrors granola.py / langsmith.py.
 
 Auth: resolves AXIOM_TOKEN (or AXIOM_API_TOKEN) + AXIOM_ORG_ID from env, then
 ~/.claude/.env, then ~/.pi/.env. Bearer token + `x-axiom-org-id` header — BOTH

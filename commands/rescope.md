@@ -27,13 +27,11 @@ what Linear holds now. A `TEAM-N` with no working copy yet → `pull "<ticket>"`
 
 Unsure → treat as structural.
 
-## 2.5. Evidence refresh (on request, or when /pickup's staleness check sent you here)
+## 2.5. Evidence refresh (on request)
 
-When the user asks to refresh from meetings ("--evidence", "check the calls", or arriving
-via /pickup §2.3), pull the delta since the brief was last edited:
+When the user asks to refresh from meetings ("--evidence", "check the calls"), pull the delta since the brief was last edited:
 
 ```bash
-~/.claude/scripts/pocket.py search "<ticket title key terms>" --limit 8
 ~/.claude/scripts/granola.py notes --since-days <days-since-brief-mtime> --limit 20
 ```
 
