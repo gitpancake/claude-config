@@ -1,12 +1,13 @@
 """Codex PreToolUse adapter. Exit 2 denies an unsupported or out-of-scope edit."""
 import json
 import re
-import subprocess
+import os
 import sys
 from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parents[1] / "hooks"
 sys.path.insert(0, str(HOOKS))
+from interactive_policy import check_command
 from worktree_policy import check
 
 
@@ -32,6 +33,8 @@ def patch_paths(patch):
 
 
 def run(event):
+    if not isinstance(event, dict) or event.get("hook_event_name", "PreToolUse") != "PreToolUse":
+        raise ValueError("Unsupported event")
     tool = event["tool_name"]
     cwd = event["cwd"]
     command = event["tool_input"]["command"]
@@ -40,14 +43,8 @@ def run(event):
     if tool == "apply_patch":
         check(cwd, patch_paths(command), strict=True)
     elif tool == "Bash":
-        if "push" not in command:
-            return
-        # Reuse the push policy without passing session or transcript fields.
-        request = {"cwd": cwd, "tool_name": "Bash", "tool_input": {"command": command}}
-        result = subprocess.run(["bash", str(HOOKS / "push-main-guard.sh")],
-                                input=json.dumps(request), text=True, capture_output=True)
-        if result.returncode or result.stdout.strip() or result.stderr.strip():
-            raise ValueError("Push guard declined the command. Push a topic branch and merge through a PR.")
+        home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+        check_command(cwd, command, home / "private-push.json")
     else:
         raise ValueError("Unsupported write tool")
 

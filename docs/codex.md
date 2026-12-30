@@ -30,8 +30,33 @@ TOML. Skills go under `~/.agents/skills`.
 | Operation | Claude | Codex after hook approval |
 |---|---|---|
 | File edits | In a linked worktree, deny writes into another checkout of the same Git repository. Allow unrelated scratch paths. | For apply_patch, check every add, update, delete and move destination. Require the current worktree or, outside Git, the current directory. Reject unsupported patch formats. |
-| Direct Git pushes | The existing dispatcher checks protected branch destinations unless disabled by project policy. | The Bash adapter uses the same push check. It does not inherit Claude exceptions. Use a topic branch and PR for protected branches. |
-| Other tools | Existing Claude settings and lifecycle hooks still apply. | Sandbox and approval settings remain in force. No Claude lifecycle, database or pipe hooks are installed. |
+| Direct Git pushes | The dispatcher checks protected destinations unless disabled by project policy. | Reuse push-main with the local exception below. |
+| Database and pipeline commands | pg-set and tail-pipe run through the dispatcher. | Reuse the standalone checks for psql, pgcli, follow mode and app pipelines. Claude background flags have no equivalent here. |
+
+### Permission sources and fallback controls
+
+- Claude's tracked settings allow Bash in auto mode and deny direct force pushes,
+  main/master pushes and hard resets. Codex checks those direct command forms
+  in PreToolUse. Native sandbox and approvals govern other access.
+- Claude merges private global and lane overlays into generated settings.
+  Review private denies locally for native Codex rules before using the same
+  services. No generated files, local allow lists or plugin overrides are imported.
+- Claude's guards.json and project CLAUDE_GUARDS_DISABLED control its dispatcher.
+  Codex uses a fixed interactive subset. For a private checkout, optionally
+  create `$CODEX_HOME/private-push.json` (default `~/.codex/private-push.json`)
+  mapping its canonical absolute root to its single origin push URL.
+  Use credential-free URLs only. For example,
+  `{"/work/private": "git@example.invalid:team/private.git"}`.
+  Only `git push origin HEAD:main` from that root qualifies. Missing or invalid
+  entries grant nothing. The owner must verify repository visibility.
+- Claude's PreToolUse lane-main and active state, Notification waiting state,
+  Stop idle and precheck, SessionEnd handoff cleanup and reaper,
+  PostToolUse context nudge and UserPromptSubmit active state stay with Claude.
+  Use native interactive session status and context controls. For the remaining
+  UserPromptSubmit debug router, request debugging explicitly in Codex.
+- Unsupported events delivered to this adapter are blocked. Unmatched tools
+  remain subject to native controls. Keep the Git pre-commit privacy check
+  and CI enabled.
 
 This is an accidental-edit guard. It cannot inspect arbitrary shell writes,
 aliases, indirect pushes, MCP tool effects, or tools that do not emit the
