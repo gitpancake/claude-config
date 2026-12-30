@@ -70,6 +70,13 @@ assert runpy.run_path('scripts/linear-brief.py')['read_setting']('LINEAR_TEAM_KE
         (default / ".env").write_text("LINEAR_API_KEY=default\n")
         self.run_child(tool, "linear", "bash", "-c", '[[ $LINEAR_API_KEY == default ]]', AGENT_CONFIG_ROOT="")
 
+    def test_cohere(self):
+        tool = repo / "bin/agent-with-settings"
+        self.run_child(tool, "cohere", "true", ok=False)
+        self.env.write_text("COHERE_API_KEY=fixture\nUNRELATED=other\n")
+        self.run_child(tool, "cohere", "bash", "-c",
+                       '[[ $COHERE_API_KEY == fixture && -z ${UNRELATED+x} ]]')
+
     def test_missing_and_malformed(self):
         self.env.write_text("LINEAR_API_KEY='private-marker\n")
         tool = repo / "bin/agent-with-settings"

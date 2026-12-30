@@ -14,7 +14,7 @@ If an overlay conflicts with an app edit, the installer reports the key only.
 | Buffer | Nonempty process value, then `.env`, then `~/.pi/.env`. Last assignment in the first matching file. The API key is required. An explicit organization wins over the configured ID, then discovery. |
 | Granola and LangSmith | Same sources as Buffer, first matching assignment. Granola requires a key. LangSmith requires both key and workspace ID. Project aliases are optional and the endpoint override is process-only. |
 | Axiom | Process token, process API token alias, file token, file alias. For each file name check `.env` before Pi, first assignment. Organization ID is required and uses the process first. API base is process-only. |
-| Shell skills | Last matching file assignment overrides the same process variable, as in the old sourced files. Missing required names stop the child. Railway and Backblaze read only `.env.local`. Linear ad hoc calls, Name.com, Fireworks, Wise and Pinecone read only `.env`. |
+| Shell skills | Last matching file assignment overrides the same process variable, as in the old sourced files. Missing required names stop the child. Railway and Backblaze read only `.env.local`. Linear ad hoc calls, Name.com, Cohere, Fireworks, Wise and Pinecone read only `.env`. |
 | PyPI | Project token before account token, with separate TestPyPI names. For each name, last assignment in the file beats the process. `CLAUDE_ENV_FILE` replaces `.env` when nonempty. A missing token stops publication. Only the variable name is reported. |
 
 Settings are single-line scalar assignments. Optional `export`, surrounding single or double

@@ -55,6 +55,7 @@ def file_or_environment(name, path):
 # File, required names, optional names. Keep the parent shell unchanged.
 SERVICES = {
     "backblaze": (LOCAL, "B2_KEY_ID B2_APPLICATION_KEY", "B2_REGION"),
+    "cohere": (ENV, "COHERE_API_KEY", ""),
     "fireworks": (ENV, "FIREWORKS_API_KEY", ""),
     "linear": (ENV, "LINEAR_API_KEY", "LINEAR_TEAM_KEY"),
     "namecom": (ENV, "NAMECOM_USERNAME NAMECOM_API_TOKEN", ""),
