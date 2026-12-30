@@ -17,6 +17,7 @@ resetSandbox() {
   rm -rf "$fakeRepo" "$fakeHome"
   mkdir -p "$fakeRepo"/{bin,lane-bin,hooks,scripts,local.example} "$fakeHome/.claude/local"
   cp "$installer" "$fakeRepo/install.sh"
+  cp "$(dirname "$installer")/scripts/agent-paths.sh" "$fakeRepo/scripts/"
   touch "$fakeRepo/bin/tool" "$fakeRepo/lane-bin/shim" "$fakeRepo/hooks/hook.sh" \
     "$fakeRepo/scripts/helper.sh" "$fakeRepo/scripts/helper.py" "$fakeRepo/.env.example" \
     "$fakeRepo/local.example/CLAUDE.md"

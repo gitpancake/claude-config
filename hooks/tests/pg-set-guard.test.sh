@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fixture for pg-set-guard.sh. Run: bash ~/.claude/hooks/tests/pg-set-guard.test.sh
 set -u
-hook=~/.claude/hooks/pg-set-guard.sh
+hook="$(cd "$(dirname "$0")/.." && pwd)/pg-set-guard.sh"
 tmp=$(mktemp -d)
 printf 'SET statement_timeout = 0;\nselect 1;\n' > "$tmp/bad.sql"
 printf 'select 1;\n' > "$tmp/ok.sql"

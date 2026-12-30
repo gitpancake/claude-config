@@ -3,15 +3,13 @@
 
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { HOME, sh, lineByteCount, ageDaysOf, walkMd } from "./util";
+import { CONFIG, STATE, TICKETS, sh, lineByteCount, ageDaysOf, walkMd } from "./util";
 
 const GB = 1024 * 1024 * 1024;
 
 export function filesystem(branchNames: string[]) {
-  const root = join(HOME, ".claude");
-
   // tickets/ — per-project counts; structural files (_template, _epic) excluded.
-  const ticketsDir = join(root, "tickets");
+  const ticketsDir = TICKETS;
   const ticketProjects: { project: string; count: number; oldestAgeDays: number | null; flag: boolean }[] = [];
   let ticketsTotal = 0;
   let ticketsOver30dNonEpic = 0;
@@ -33,7 +31,7 @@ export function filesystem(branchNames: string[]) {
   ticketProjects.sort((a, b) => b.count - a.count);
 
   // handoffs/ — archive pressure when entries linger past 30d.
-  const handoffsDir = join(root, "handoffs");
+  const handoffsDir = join(STATE, "handoffs");
   let handoffCount = 0;
   let handoffOldestAgeDays: number | null = null;
   let handoffsOver30d = 0;
@@ -48,7 +46,7 @@ export function filesystem(branchNames: string[]) {
   }
 
   // plans/ — orphaned when no live branch slug matches the plan filename.
-  const plansDir = join(root, "plans");
+  const plansDir = join(STATE, "plans");
   const plans: { name: string; ageDays: number | null; orphan: boolean }[] = [];
   if (existsSync(plansDir)) {
     for (const f of readdirSync(plansDir).filter((f) => f.endsWith(".md"))) {
@@ -61,7 +59,7 @@ export function filesystem(branchNames: string[]) {
   }
 
   // scripts/ — oversized (>500 line) scripts are refactor candidates.
-  const scriptsDir = join(root, "scripts");
+  const scriptsDir = join(CONFIG, "scripts");
   let scriptFileCount = 0;
   let scriptTotalLines = 0;
   const oversizedScripts: { name: string; lines: number }[] = [];
@@ -76,7 +74,7 @@ export function filesystem(branchNames: string[]) {
   }
 
   // projects/ transcripts — disk-growth watch (>5GB = prune candidate).
-  const projectsDir = join(root, "projects");
+  const projectsDir = join(CONFIG, "projects");
   let transcriptBytes = 0;
   if (existsSync(projectsDir)) {
     const kb = sh(`du -sk "${projectsDir}" 2>/dev/null`).split(/\s+/)[0];

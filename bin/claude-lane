@@ -30,16 +30,17 @@
 # Set as $WT_CLAUDE in zshenv so `wt` picks it up.
 
 set -u
+source "$(dirname "$0")/agent-paths" || exit 2
 
 ulimit -t 1800 2>/dev/null || true
 
-export PATH="$HOME/.claude/lane-bin:$PATH"
+export PATH="$agent_config/lane-bin:$PATH"
 export CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1
 export BASH_DEFAULT_TIMEOUT_MS=600000
 
 laneSettings=$(jq -c --argjson isUltracode "$([[ "${WT_ULTRACODE:-0}" == "1" ]] && echo true || echo false)" \
   'if $isUltracode then . + {ultracode: true} else . end' \
-  "$HOME/.claude/lane-settings.json")
+  "$agent_config/lane-settings.json")
 
 # NOTE: --mcp-config is variadic (`<configs...>`) — any positional that follows
 # gets eaten as another MCP config path. Keep it BEFORE a non-variadic flag
@@ -47,7 +48,7 @@ laneSettings=$(jq -c --argjson isUltracode "$([[ "${WT_ULTRACODE:-0}" == "1" ]] 
 exec claude \
   --dangerously-skip-permissions \
   --strict-mcp-config \
-  --mcp-config "$HOME/.claude/mcp.lane.json" \
+  --mcp-config "$agent_config/mcp.lane.json" \
   --model "${WT_MODEL:-sonnet}" \
   --no-chrome \
   --settings "$laneSettings" \

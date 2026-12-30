@@ -33,11 +33,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from agent_paths import CONFIG
+
 BASE_URL = os.environ.get("AXIOM_API_BASE", "https://api.axiom.co")
 
 
 def _from_env_files(name):
-    for path in (os.path.expanduser("~/.claude/.env"), os.path.expanduser("~/.pi/.env")):
+    for path in (str(CONFIG / ".env"), os.path.expanduser("~/.pi/.env")):
         try:
             with open(path) as fh:
                 for line in fh:
@@ -58,7 +60,7 @@ def load_auth():
     )
     org = os.environ.get("AXIOM_ORG_ID") or _from_env_files("AXIOM_ORG_ID")
     if not token:
-        print("AXIOM_TOKEN not found (env, ~/.claude/.env, ~/.pi/.env)", file=sys.stderr)
+        print("AXIOM_TOKEN not found (env, configured .env, ~/.pi/.env)", file=sys.stderr)
         sys.exit(2)
     if not org:
         print("AXIOM_ORG_ID not found — Axiom API 403s without it", file=sys.stderr)

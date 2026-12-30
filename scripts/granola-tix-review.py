@@ -24,9 +24,11 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from agent_paths import STATE, TICKETS
+
 GRANOLA_SUPABASE = Path.home() / "Library/Application Support/Granola/supabase.json"
-TIX_ROOT = Path.home() / ".claude/tickets"
-STATE_DIR = Path.home() / ".granola-tix"
+TIX_ROOT = TICKETS
+STATE_DIR = STATE / "granola-tix" if os.environ.get("AGENT_STATE_ROOT") else Path.home() / ".granola-tix"
 FEEDBACK_PATH = STATE_DIR / "feedback.md"
 STYLE_PATH = STATE_DIR / "style.md"
 RUNS_DIR = STATE_DIR / "runs"

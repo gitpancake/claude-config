@@ -6,7 +6,7 @@
 
 import { mkdirSync, writeFileSync, unlinkSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { HOME } from "./self-audit/util";
+import { STATE } from "./self-audit/util";
 import { inventory } from "./self-audit/inventory";
 import { worktrees } from "./self-audit/worktrees";
 import { sessions } from "./self-audit/sessions";
@@ -33,7 +33,7 @@ const out = {
   openers: Array.from(new Set(sess.openers || [])),
 };
 
-const auditsDir = join(HOME, ".claude", "audits");
+const auditsDir = join(STATE, "audits");
 mkdirSync(auditsDir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace(/Z$/, "");
 const outPath = join(auditsDir, `self-audit-${NAME}-${stamp}.json`);

@@ -12,6 +12,7 @@ Subcommands
                          write the id into its frontmatter. An epic's _epic.md
                          becomes the parent of its NN-<child>.md briefs.
                          --dry-run prints the issueCreate input instead.
+  locate <TEAM-N>         Print the local brief path without contacting Linear.
   pull <TEAM-N|brief>     Refresh the working copy from the issue (title, body,
                          status). Creates the file when none carries the id;
                          that needs a project-scoped $TICKETS_DIR.
@@ -31,8 +32,13 @@ import sys
 import urllib.request
 from pathlib import Path
 
+# Some local clients load this hyphenated script via runpy.run_path.
+if __name__ != "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from agent_paths import CONFIG, TICKETS
+
 API_URL = "https://api.linear.app/graphql"
-TICKETS_ROOT = Path.home() / ".claude" / "tickets"
+TICKETS_ROOT = TICKETS.resolve()
 LOCAL_NOTES_HEADING = "## Local notes"
 STATE_NAME_BY_STATUS = {
     "draft": "Backlog",
@@ -54,14 +60,14 @@ def fail(message):
 
 def read_setting(name):
     value = os.environ.get(name)
-    env_file = Path.home() / ".claude" / ".env"
+    env_file = CONFIG / ".env"
     if not value and env_file.exists():
         for line in env_file.read_text().splitlines():
             key, _, raw = line.partition("=")
             if key.strip().removeprefix("export ") == name:
                 value = raw.strip().strip("'\"")
     if not value:
-        fail(f"{name} missing from env and ~/.claude/.env")
+        fail(f"{name} missing from env and {env_file}")
     return value
 
 
@@ -255,8 +261,13 @@ def slug_from_title(title):
     return words[:50].rstrip("-")
 
 
+def project_directory():
+    value = os.environ.get("TICKETS_DIR")
+    return Path(value).resolve() if value else Path()
+
+
 def new_brief_path(issue):
-    tickets_dir = Path(os.environ.get("TICKETS_DIR", ""))
+    tickets_dir = project_directory()
     if tickets_dir.parent != TICKETS_ROOT:
         fail("no brief carries this id and $TICKETS_DIR is not project-scoped; cd into the repo first")
     areas = {normalized(entry.name): entry for entry in tickets_dir.iterdir() if entry.is_dir()}
@@ -317,7 +328,7 @@ def project_name_for_list(project):
             known = ", ".join(known_folders)
             fail(f"no tickets folder '{project}' under {TICKETS_ROOT}; known: {known}")
         return project
-    tickets_dir = Path(os.environ.get("TICKETS_DIR", ""))
+    tickets_dir = project_directory()
     if tickets_dir.parent != TICKETS_ROOT:
         fail("$TICKETS_DIR is not project-scoped; cd into the repo first, or pass --project <name>")
     return tickets_dir.name
@@ -346,6 +357,7 @@ def main():
     file_parser = commands.add_parser("file")
     file_parser.add_argument("briefs", nargs="+", type=Path)
     file_parser.add_argument("--dry-run", action="store_true")
+    commands.add_parser("locate").add_argument("identifier")
     commands.add_parser("pull").add_argument("target")
     commands.add_parser("push").add_argument("target")
     state_parser = commands.add_parser("state")
@@ -362,6 +374,14 @@ def main():
     if args.command == "file":
         for path in epic_first(args.briefs):
             file_brief(path, args.dry_run)
+    if args.command == "locate":
+        if not ISSUE_ID_PATTERN.fullmatch(args.identifier):
+            fail("expected TEAM-N")
+        path = find_brief_by_issue(args.identifier.upper())
+        if not path:
+            fail(f"no cached brief for {args.identifier} under {TICKETS_ROOT}")
+        print(path)
+        return
     if args.command == "pull":
         pull(args.target)
     if args.command == "push":

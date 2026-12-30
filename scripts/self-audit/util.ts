@@ -1,12 +1,17 @@
 // self-audit/util.ts — shared constants + fs/time helpers for the collector.
 // NOW is captured once at import so every section measures against the same instant.
 
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
 export const HOME = homedir();
+// Reuse the shell resolver once per audit. No user-provided paths in shell code.
+const paths = join(import.meta.dir, "..", "agent-paths.sh");
+export const [CONFIG, TICKETS, STATE] = execFileSync("bash", [paths, "--print0"], {
+  encoding: "utf8",
+}).split("\0");
 export const NOW = Date.now();
 export const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 export const FIVE_DAYS = 5 * 24 * 60 * 60 * 1000;

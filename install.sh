@@ -2,10 +2,11 @@
 set -euo pipefail
 
 REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-CLAUDE_DIR="$HOME/.claude"
+source "$REPO_DIR/scripts/agent-paths.sh"
+CLAUDE_DIR="$agent_config"
 LOCAL_DIR="$CLAUDE_DIR/local"
 BIN_DIR="$HOME/.local/bin"
-BACKUP_DIR="$CLAUDE_DIR/backups/claude-config-$(date +%Y%m%d-%H%M%S)"
+BACKUP_DIR="$agent_state/backups/claude-config-$(date +%Y%m%d-%H%M%S)"
 shouldInstallLaunchd=false
 
 for arg in "$@"; do
@@ -18,6 +19,12 @@ for arg in "$@"; do
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
+
+# launchd runs without the invoking shell's overrides.
+if $shouldInstallLaunchd && [[ "$agent_config" != "$HOME/.claude" || "$agent_state" != "$HOME/.claude" ]]; then
+  echo "install.sh: --launchd requires default configuration and state paths" >&2
+  exit 2
+fi
 
 note() { printf '  %s\n' "$*"; }
 
@@ -42,7 +49,7 @@ linkEach() {
   local sourceDir=$1 targetDir=$2
   local entry
   for entry in "$sourceDir"/*; do
-    [[ -e "$entry" ]] || continue
+    [[ -e "$entry" && "${entry##*/}" != __pycache__ ]] || continue
     link "$entry" "$targetDir/$(basename "$entry")"
   done
   pruneDanglingLinks "$sourceDir" "$targetDir"
@@ -208,7 +215,7 @@ copyIfMissing() {
 
 echo "claude-config: linking $REPO_DIR into $CLAUDE_DIR"
 
-mkdir -p "$CLAUDE_DIR" "$LOCAL_DIR" "$BIN_DIR" "$CLAUDE_DIR/handoffs" "$CLAUDE_DIR/logs"
+mkdir -p "$CLAUDE_DIR" "$LOCAL_DIR" "$BIN_DIR" "$agent_state/handoffs" "$agent_state/logs"
 
 for name in CLAUDE.md mcp.lane.json statusline-command.sh transcript-costs.sh worktree-protocol.md docs lane-bin; do
   link "$REPO_DIR/$name" "$CLAUDE_DIR/$name"

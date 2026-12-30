@@ -1,7 +1,8 @@
 #!/bin/bash
+source "$(dirname "${BASH_SOURCE[0]}")/agent-paths.sh" || exit 2
 # Prunes Claude plan files older than 2 days from ~/.claude/plans/.
 
-LOG="$HOME/.claude/logs/plan-prune.log"
+LOG="$agent_state/logs/plan-prune.log"
 
 prune() {
   local dir="$1"
@@ -13,6 +14,6 @@ prune() {
 
 {
   date "+%Y-%m-%d %H:%M:%S plan-prune start"
-  prune "$HOME/.claude/plans"
+  prune "$agent_state/plans"
   date "+%Y-%m-%d %H:%M:%S plan-prune complete"
 } | tee -a "$LOG"

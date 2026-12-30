@@ -50,7 +50,8 @@ debugRe+='|(not working|won.?t (build|compile|run|start))'
 debugRe+='|(is broken|keeps (failing|crashing)|throwing|stack ?trace)'
 [[ "$promptLower" =~ $debugRe ]] || exit 0
 
-logDir="${HOME}/.claude/state/turn-counters"
+source "$(dirname "$0")/../scripts/agent-paths.sh" || exit 2
+logDir="$agent_state/state/turn-counters"
 mkdir -p "$logDir"
 warnedFile="${logDir}/session-${sessionId}.warned"
 touch "$warnedFile"

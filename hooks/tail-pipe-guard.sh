@@ -86,18 +86,18 @@ check_tail_pipe() {
   local cmd=$GUARD_CMD
 
   if grep -Eq '(^|[[:space:];&|(])tail([[:space:]]+[^|;&]*)?[[:space:]]+(-[a-zA-Z]*[fF][a-zA-Z]*|--follow)([[:space:]=]|$)' <<<"$cmd"; then
-    guard_deny "tail -f never exits, so the Bash tool can only time out on it (~/.claude/CLAUDE.md Shell Gotchas). Read the log with a bounded loop instead: for i in {1..N}; do tail -n 40 <file>; grep -q '<done marker>' <file> && break; sleep 10; done — or just tail -n 40 <file> once per check."
+    guard_deny "tail -f never exits, so the Bash tool can only time out on it. Read the log with a bounded loop instead: for i in {1..N}; do tail -n 40 <file>; grep -q '<done marker>' <file> && break; sleep 10; done — or just tail -n 40 <file> once per check."
   fi
 
   local pipesToTail=false
   grep -Eq '\|[[:space:]]*(tail|head)([[:space:]]|$)' <<<"$cmd" && pipesToTail=true
 
   if [[ "$GUARD_IS_BACKGROUND" == "true" && "$pipesToTail" == "true" ]]; then
-    guard_deny "Backgrounded pipe into tail/head hangs after the real command exits (pipe write end stays open, no EOF — Shell Gotchas, ~/.claude/CLAUDE.md). Background the bare command with no trailing pipe and read its output file, or redirect to a file and tail the file in a separate call."
+    guard_deny "Backgrounded pipe into tail/head hangs after the real command exits (pipe write end stays open, no EOF). Background the bare command with no trailing pipe and read its output file, or redirect to a file and tail the file in a separate call."
   fi
 
   if pipes_app_process_into_tail "$cmd"; then
-    guard_deny "Never pipe an app process (bun run script, bun test, node, …) into tail/head (Shell Gotchas, ~/.claude/CLAUDE.md): tail buffers until EOF so you see nothing while it runs, the timeout fires, the command auto-backgrounds, and the pipe hangs forever. Run it plain foreground; output too big → cmd > out.log 2>&1, then grep/tail the file in a separate call."
+    guard_deny "Never pipe an app process (bun run script, bun test, node, …) into tail/head: tail buffers until EOF so you see nothing while it runs, the timeout fires, the command auto-backgrounds, and the pipe hangs forever. Run it plain foreground; output too big → cmd > out.log 2>&1, then grep/tail the file in a separate call."
   fi
 
   local isCheckCmd=false

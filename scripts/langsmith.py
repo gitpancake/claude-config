@@ -38,6 +38,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from agent_paths import CONFIG
+
 
 def _endpoint():
     return (os.environ.get("LANGSMITH_ENDPOINT") or "https://api.smith.langchain.com").rstrip("/")
@@ -46,7 +48,7 @@ def _endpoint():
 def _load(var):
     if os.environ.get(var):
         return os.environ[var]
-    for path in (os.path.expanduser("~/.claude/.env"), os.path.expanduser("~/.pi/.env")):
+    for path in (str(CONFIG / ".env"), os.path.expanduser("~/.pi/.env")):
         try:
             with open(path) as fh:
                 for line in fh:
@@ -75,7 +77,7 @@ def _headers():
     key = _load("LANGSMITH_API_KEY")
     tenant = _load("LANGSMITH_WORKSPACE_ID")
     if not key:
-        sys.exit("LANGSMITH_API_KEY not found (env, ~/.claude/.env, ~/.pi/.env)")
+        sys.exit("LANGSMITH_API_KEY not found (env, configured .env, ~/.pi/.env)")
     if not tenant:
         sys.exit("LANGSMITH_WORKSPACE_ID not found — the key is workspace-scoped, this header is required")
     return {"x-api-key": key, "X-Tenant-Id": tenant}
@@ -121,7 +123,7 @@ def resolve_session(ref):
         if not sid:
             sys.exit(
                 f"{ref!r} needs LANGSMITH_PROJECT_PRIMARY/LANGSMITH_PROJECT_SECONDARY "
-                "set (env, ~/.claude/.env, ~/.pi/.env)"
+                "set (env, configured .env, ~/.pi/.env)"
             )
         return sid
     for s in call("sessions", {"limit": 100}):

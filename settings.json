@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/agent-state-waiting.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/agent-state-waiting.sh\""
           }
         ]
       }
@@ -37,11 +37,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/agent-state-idle.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/agent-state-idle.sh\""
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/precheck-stop.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/precheck-stop.sh\""
           }
         ]
       }
@@ -52,11 +52,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/agent-state-active.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/agent-state-active.sh\""
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/debug-router.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/debug-router.sh\""
           }
         ]
       }
@@ -67,11 +67,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/clear-handoff.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/clear-handoff.sh\""
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/lane-reaper.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/lane-reaper.sh\""
           }
         ]
       }
@@ -82,11 +82,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/agent-state-active.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/agent-state-active.sh\""
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/hook-dispatch.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/hook-dispatch.sh\""
           }
         ]
       }
@@ -97,7 +97,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/lane-ctx-nudge.sh"
+            "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/hooks/lane-ctx-nudge.sh\""
           }
         ]
       }
@@ -108,7 +108,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "bash ~/.claude/statusline-command.sh"
+    "command": "bash \"${AGENT_CONFIG_ROOT:-$HOME/.claude}/statusline-command.sh\""
   },
   "enabledPlugins": {
     "context7@claude-plugins-official": true,

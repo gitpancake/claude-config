@@ -13,7 +13,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { HOME, NOW, SEVEN_DAYS } from "./util";
+import { CONFIG, NOW, SEVEN_DAYS } from "./util";
 
 // turn-cap-warn.sh fires these via a UserPromptSubmit hook; they land in the
 // transcript as attachment entries with attachment.type === "hook_system_message".
@@ -39,7 +39,7 @@ function isToolResult(content: any): boolean {
 }
 
 export function sessions() {
-  const projectsRoot = join(HOME, ".claude", "projects");
+  const projectsRoot = join(CONFIG, "projects");
   if (!existsSync(projectsRoot)) return { available: false, sessions: [], openers: [] };
 
   const sessionStats: any[] = [];

@@ -4,4 +4,5 @@
 #   git-watch once     one-shot render
 #   git-watch loop     auto-refresh every $GIT_WATCH_POLL seconds (no alt-screen)
 #   git-watch ack      clear all fresh state-change markers
-exec /usr/bin/env python3 "$HOME/.claude/scripts/git-watch.py" "$@"
+source "$(dirname "$0")/agent-paths" || exit 2
+exec /usr/bin/env python3 "$agent_config/scripts/git-watch.py" "$@"

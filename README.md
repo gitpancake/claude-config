@@ -40,7 +40,7 @@ git clone https://github.com/gitpancake/claude-config ~/.claude-config
 ~/.claude-config/install.sh
 ```
 
-The repo can live anywhere; the installer links from wherever you cloned it.
+The installer links from your checkout. See [installation paths](docs/paths.md) for custom configuration, ticket and state directories and offline brief lookup.
 
 `install.sh` is safe to run again, and it never deletes anything of yours. If a file it wants to link already exists as a real file, that file is moved to `~/.claude/backups/claude-config-<timestamp>/` first.
 

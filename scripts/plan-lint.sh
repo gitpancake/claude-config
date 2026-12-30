@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "${BASH_SOURCE[0]}")/agent-paths.sh" || exit 2
 # plan-lint.sh <TICKET>
 #
 # Thin entry point. Resolves plan path; if missing, exits 2.
@@ -13,8 +14,8 @@ if [ $# -lt 1 ]; then
 fi
 
 TICKET=$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')
-PLAN_PATH="$HOME/.claude/plans/${TICKET}.md"
-VERDICT_PATH="$HOME/.claude/plans/${TICKET}.lint.md"
+PLAN_PATH="$agent_state/plans/${TICKET}.md"
+VERDICT_PATH="$agent_state/plans/${TICKET}.lint.md"
 
 if [ ! -f "$PLAN_PATH" ]; then
   printf 'plan-lint: no plan at %s\n' "$PLAN_PATH" >&2

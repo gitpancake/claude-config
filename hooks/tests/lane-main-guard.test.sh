@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fixture for lane-main-guard.sh. Run: bash ~/.claude/hooks/tests/lane-main-guard.test.sh
 set -u
-hook=~/.claude/hooks/lane-main-guard.sh
+hook="$(cd "$(dirname "$0")/.." && pwd)/lane-main-guard.sh"
 cockpit=$(mktemp -d)
 lane=$cockpit/.claude/worktrees/some-lane
 mkdir -p "$lane"

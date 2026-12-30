@@ -47,6 +47,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+from agent_paths import STATE
+
 CODE_DIR = Path(os.environ.get("CODE_DIR", os.path.expanduser("~/code")))
 SINCE = os.environ.get("GIT_WATCH_SINCE", "7 days ago")
 LIMIT = int(os.environ.get("GIT_WATCH_LIMIT", "20"))
@@ -56,7 +58,7 @@ BELL = os.environ.get("GIT_WATCH_BELL", "0") == "1"
 POLL_S = float(os.environ.get("GIT_WATCH_POLL", "60"))
 STATE_PATH = Path(os.environ.get(
     "GIT_WATCH_STATE",
-    os.path.expanduser("~/.local/share/git-watch/state.json"),
+    STATE / "git-watch/state.json" if os.environ.get("AGENT_STATE_ROOT") else Path.home() / ".local/share/git-watch/state.json",
 ))
 LOCK_PATH = STATE_PATH.with_suffix(".lock")
 

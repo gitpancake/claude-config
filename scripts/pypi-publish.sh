@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/agent-paths.sh" || exit 2
 set -euo pipefail
 
-ENV_FILE="${CLAUDE_ENV_FILE:-$HOME/.claude/.env}"
+ENV_FILE="${CLAUDE_ENV_FILE:-$agent_config/.env}"
 PUBLISH_WAIT_SECONDS=90
 
 usage() {

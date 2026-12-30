@@ -3,11 +3,11 @@
 
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { HOME, lineByteCount } from "./util";
+import { CONFIG, HOME, lineByteCount } from "./util";
 
 export function inventory() {
   const commands: any[] = [];
-  const cmdDir = join(HOME, ".claude", "commands");
+  const cmdDir = join(CONFIG, "commands");
   if (existsSync(cmdDir)) {
     for (const f of readdirSync(cmdDir).filter((f) => f.endsWith(".md"))) {
       const { lines, bytes } = lineByteCount(join(cmdDir, f));
@@ -31,7 +31,7 @@ export function inventory() {
   }
 
   const skills: any[] = [];
-  const skillDir = join(HOME, ".claude", "skills");
+  const skillDir = join(CONFIG, "skills");
   if (existsSync(skillDir)) {
     for (const d of readdirSync(skillDir)) {
       const sp = join(skillDir, d, "SKILL.md");
@@ -43,7 +43,7 @@ export function inventory() {
   }
 
   const subagents: any[] = [];
-  const agentDir = join(HOME, ".claude", "agents");
+  const agentDir = join(CONFIG, "agents");
   if (existsSync(agentDir)) {
     for (const f of readdirSync(agentDir).filter((f) => f.endsWith(".md"))) {
       const { lines, bytes } = lineByteCount(join(agentDir, f));
@@ -52,10 +52,10 @@ export function inventory() {
   }
 
   const claudeMds: any[] = [];
-  const globalMd = join(HOME, ".claude", "CLAUDE.md");
+  const globalMd = join(CONFIG, "CLAUDE.md");
   if (existsSync(globalMd)) {
     const { lines, bytes } = lineByteCount(globalMd);
-    claudeMds.push({ name: "~/.claude/CLAUDE.md", path: globalMd, lines, bytes, flag: lines > 150 });
+    claudeMds.push({ name: globalMd, path: globalMd, lines, bytes, flag: lines > 150 });
   }
   if (existsSync(codeRoot)) {
     for (const repo of readdirSync(codeRoot)) {

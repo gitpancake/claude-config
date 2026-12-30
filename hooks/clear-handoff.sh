@@ -28,7 +28,8 @@ cwd=$(jq -r '.cwd // empty' <<<"$input")
 
 source "$(dirname "$0")/_handoff-doc.sh"
 
-logDir="${HOME}/.claude/state/turn-counters"
+source "$(dirname "$0")/../scripts/agent-paths.sh" || exit 2
+logDir="$agent_state/state/turn-counters"
 handoffMarker="${logDir}/session-${sessionId}.handoff"
 
 # Already captured this session (a prior /clear attempt or /handoff) → done.

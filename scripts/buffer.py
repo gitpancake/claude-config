@@ -41,8 +41,10 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
+from agent_paths import CONFIG
+
 ENDPOINT = "https://api.buffer.com"
-ENV_FILES = ("~/.claude/.env", "~/.pi/.env")
+ENV_FILES = (str(CONFIG / ".env"), "~/.pi/.env")
 PAGE_SIZE = 50
 
 POST_FIELDS = """
@@ -78,7 +80,7 @@ def load_api_key():
     key = read_setting("BUFFER_API_KEY")
     if key:
         return key
-    print("BUFFER_API_KEY not found (env, ~/.claude/.env, ~/.pi/.env)", file=sys.stderr)
+    print("BUFFER_API_KEY not found (env, configured .env, ~/.pi/.env)", file=sys.stderr)
     sys.exit(2)
 
 

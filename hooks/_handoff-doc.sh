@@ -24,7 +24,7 @@ effective_ctx_tokens() {
 write_handoff_doc() {
   local sessionId=$1 transcriptPath=$2 cwd=$3 current=$4 ctxTokens=$5 trigger=$6
 
-  local handoffDir="${HOME}/.claude/handoffs"
+  local handoffDir="$agent_state/handoffs"
   mkdir -p "$handoffDir"
 
   local ts branch="" gitStatus="" gitDiffStat=""
