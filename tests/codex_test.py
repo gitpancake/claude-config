@@ -29,6 +29,13 @@ class Fixture(unittest.TestCase):
     def install(self, action, status=0):
         return self.call(sys.executable, ROOT / "codex/install.py", action, "--cohere", status=status)
 
+    def test_optional_briefs(self):
+        self.call(sys.executable, ROOT / "codex/install.py", "install", "--briefs")
+        link = self.skills / "briefs"
+        self.assertTrue(link.samefile(ROOT / "codex/skills/briefs"))
+        self.install("uninstall")
+        self.assertFalse(link.is_symlink())
+
     def test_lifecycle(self):
         self.skills.mkdir(parents=True)
         (self.skills / "other").mkdir()

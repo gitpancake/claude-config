@@ -70,3 +70,12 @@ block and the hook entry. Unrelated settings and text outside the block remain.
 A changed managed block or hook stops the operation before writes. Save your
 edits separately and restore the managed section before retrying. Replaced
 skill links are left alone. No Claude files are installed or removed.
+
+## Interactive briefs
+
+Add `--briefs` to preview and install for the optional [briefs skill](../codex/skills/briefs/SKILL.md).
+Try `$briefs scope this change` or `$briefs pick up TEAM-42`.
+Use a separate line such as `**Repository** sample` in the Linear description.
+Pickup requires a matching checkout directory, named branch and exact Linear
+project in TICKETS_DIR. Confirm the remote identity during discussion.
+Claude's /scope and /pickup remain available.
