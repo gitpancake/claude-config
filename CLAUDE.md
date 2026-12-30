@@ -1,10 +1,6 @@
 # Global Instructions
 
-## Verify Before Acting
-
-Before stating ANYTHING re fn signatures, paths, API shapes, event types, env vars, field names, modules, lib methods — **grep/read source first.** Training stale. Code = truth.
-
-Uncertain about a fact: grep source → re-read brief → re-read prompt. Ask only when the code can't answer. No guesses, no invented names.
+@~/.claude/docs/shared-workflow.md
 
 ## Act, Don't Offer
 

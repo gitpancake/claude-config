@@ -61,6 +61,12 @@ This installs three LaunchAgents. **One of them deletes session transcripts olde
 
 The lane reaper runs `wt-gc` under `/bin/bash`. If your lanes live under `~/Documents`, macOS blocks that folder until you add `/bin/bash` in System Settings → Privacy & Security → Full Disk Access. Without it the job sees no lanes and does nothing. To check, run `install.sh --launchd` first, then `launchctl kickstart -k gui/$(id -u)/local.claude-wt-gc`, then read `~/.claude/logs/wt-gc.log`. A working run logs `DONE considered=N` with N above zero. `WARN considered=0 — no lanes visible` means either the grant is missing or you have no lanes right now; confirm a lane exists under `~/Documents` before granting anything.
 
+### Optional Codex setup
+
+From a stable checkout, run `python3 codex/install.py preview --cohere` to see
+planned changes. [Codex installation and guard coverage](docs/codex.md) covers
+installation, hook review and removal. The Claude installer stays separate.
+
 ## What you get
 
 | Piece | Where | What it does |
