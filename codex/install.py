@@ -42,9 +42,9 @@ def plan(remove, selected):
     changes = []
     receipt = {"root": str(ROOT), "links": dict(old.get("links", {}))}
     for name in sorted(set(selected) | set(receipt["links"])):
-        if name not in ("tdd", "cohere"):
+        if name not in ("tdd", "cohere", "briefs"):
             raise SystemExit("Unexpected skill in receipt")
-        source = ROOT / "skills" / name
+        source = (ROOT / "codex" if name == "briefs" else ROOT) / "skills" / name
         link = SKILLS / name
         owned = receipt["links"].get(name) == str(source)
         if link.is_symlink() or link.exists():
@@ -141,9 +141,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["preview", "install", "uninstall"], nargs="?", default="preview")
     parser.add_argument("--cohere", action="store_true", help="include the optional Cohere skill")
+    parser.add_argument("--briefs", action="store_true", help="include interactive scope and pickup")
     args = parser.parse_args()
     os.umask(0o077)
-    changes = plan(args.action == "uninstall", ["tdd", "cohere"] if args.cohere else ["tdd"])
+    selected = ["tdd"] + [name for name in ("cohere", "briefs") if getattr(args, name)]
+    changes = plan(args.action == "uninstall", selected)
     for path, value in changes:
         print("remove" if value is None else "link" if isinstance(value, Path) else "write", path)
     if args.action != "preview":

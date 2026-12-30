@@ -16,6 +16,7 @@ Subcommands
   pull <TEAM-N|brief>     Refresh the working copy from the issue (title, body,
                          status). Creates the file when none carries the id;
                          that needs a project-scoped $TICKETS_DIR.
+  pickup <TEAM-N>        Verify checkout and project before refreshing a brief.
   push <brief>           Overwrite the issue's title and description from the file.
   state <TEAM-N|brief> <draft|open|in-progress|in-review|done|cancelled>
                          Move the issue and mirror `status:` into the file.
@@ -25,9 +26,11 @@ Subcommands
                          from any folder), with local slugs.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -188,8 +191,9 @@ def fetch_issue(identifier):
 def find_brief_by_issue(identifier):
     pattern = re.compile(rf"^linear:\s*{re.escape(identifier)}\s*$", re.MULTILINE | re.IGNORECASE)
     for path in sorted(TICKETS_ROOT.rglob("*.md")):
-        head = path.read_text(errors="ignore")[:2000]
-        if pattern.search(head):
+        with path.open(errors="ignore") as source:
+            head = source.read(2000)
+        if pattern.search("\n".join(split_frontmatter(head)[0])):
             return path
     return None
 
@@ -232,6 +236,16 @@ def file_brief(path, is_dry_run):
     if is_dry_run:
         print(json.dumps({"project": project_name, "label": area, "input": issue_input}, indent=2))
         return
+    # Keep the receipt beside the private brief, outside the source checkout.
+    receipt = path.with_name("." + path.name + ".filing")
+    fingerprint = hashlib.sha256(path.read_bytes()).hexdigest()
+    if receipt.exists():
+        fields = receipt.read_text().splitlines()
+        if len(fields) != 2 or fields[0] != fingerprint or not ISSUE_ID_PATTERN.fullmatch(fields[1]):
+            fail("uncertain filing result or changed draft; reconcile in Linear before retrying")
+        link(path, fields[1])
+        receipt.unlink()
+        return
     team_id = team()["id"]
     issue_input |= {
         "teamId": team_id,
@@ -242,11 +256,18 @@ def file_brief(path, is_dry_run):
     parent_id = parent_issue_id(path)
     if parent_id:
         issue_input["parentId"] = parent_id
+    with receipt.open("x") as pending:
+        pending.write(fingerprint + "\n")
     issue = graphql(
         "mutation($i: IssueCreateInput!) { issueCreate(input: $i) { issue { identifier url } } }",
         {"i": issue_input},
     )["issueCreate"]["issue"]
+    with receipt.open("a") as pending:
+        pending.write(issue["identifier"] + "\n")
+    if hashlib.sha256(path.read_bytes()).hexdigest() != fingerprint:
+        fail("draft changed during filing; reconcile in Linear")
     write_brief(path, with_frontmatter_value(lines, "linear", issue["identifier"]), title, description, notes)
+    receipt.unlink()
     print(f"{issue['identifier']}  {issue['url']}  {path}")
 
 
@@ -265,16 +286,49 @@ def new_brief_path(issue):
     tickets_dir = project_directory()
     if tickets_dir.parent != TICKETS_ROOT:
         fail("no brief carries this id and $TICKETS_DIR is not project-scoped; cd into the repo first")
+    tickets_dir.mkdir(parents=True, exist_ok=True)
     areas = {normalized(entry.name): entry for entry in tickets_dir.iterdir() if entry.is_dir()}
     labels = [normalized(label["name"]) for label in issue["labels"]["nodes"]]
     area_dir = next((areas[label] for label in labels if label in areas), tickets_dir / "inbox")
+    if not area_dir.resolve().is_relative_to(tickets_dir):
+        fail("area outside ticket project")
     area_dir.mkdir(parents=True, exist_ok=True)
-    return area_dir / f"{slug_from_title(issue['title'])}.md"
+    path = area_dir / f"{slug_from_title(issue['title'])}.md"
+    if path.exists() or path.is_symlink():
+        fail("brief filename already exists; resolve the collision before pulling")
+    return path
 
 
 def pull(target):
     identifier, path = resolve_target(target)
     issue = fetch_issue(identifier)
+    return save_issue(issue, path)
+
+
+def pickup(identifier):
+    if not ISSUE_ID_PATTERN.fullmatch(identifier):
+        fail("expected TEAM-N")
+    issue = graphql(
+        f"query($id: String!) {{ issue(id: $id) {{ {ISSUE_FIELDS} project {{ name }} }} }}",
+        {"id": identifier.upper()},
+    )["issue"]
+    project = project_directory()
+    if (project.parent != TICKETS_ROOT or not issue or not issue.get("project")
+            or project.name != issue["project"]["name"]):
+        fail("select the matching Linear project with TICKETS_DIR")
+    root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
+    branch = subprocess.check_output(["git", "branch", "--show-current"], text=True).strip()
+    targets = re.findall(r"^\*\*Repository\*\* +`?([^\s`]+)`?(?= +·| *$)", issue["description"] or "", re.M)
+    if targets != [root.name] or not branch:
+        fail("missing or mismatched repository declaration or detached branch")
+    path = find_brief_by_issue(issue["identifier"])
+    if path and not path.resolve().is_relative_to(project):
+        fail("cached brief belongs to another project")
+    print(f"Checkout {root} on {branch}")
+    return save_issue(issue, path)
+
+
+def save_issue(issue, path):
     status = STATUS_BY_STATE_NAME.get(issue["state"]["name"], "open")
     if path:
         lines, _, _, notes = read_brief(path)
@@ -285,6 +339,7 @@ def pull(target):
     lines = with_frontmatter_value(with_frontmatter_value(lines, "status", status), "linear", issue["identifier"])
     write_brief(path, lines, issue["title"], (issue["description"] or "").strip(), notes)
     print(f"{issue['identifier']}  {status}  {path}")
+    return path
 
 
 def push(target):
@@ -353,6 +408,7 @@ def main():
     file_parser.add_argument("briefs", nargs="+", type=Path)
     file_parser.add_argument("--dry-run", action="store_true")
     commands.add_parser("locate").add_argument("identifier")
+    commands.add_parser("pickup").add_argument("identifier")
     commands.add_parser("pull").add_argument("target")
     commands.add_parser("push").add_argument("target")
     state_parser = commands.add_parser("state")
@@ -377,6 +433,8 @@ def main():
             fail(f"no cached brief for {args.identifier} under {TICKETS_ROOT}")
         print(path)
         return
+    if args.command == "pickup":
+        pickup(args.identifier)
     if args.command == "pull":
         pull(args.target)
     if args.command == "push":
