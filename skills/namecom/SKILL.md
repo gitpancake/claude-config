@@ -14,7 +14,9 @@ neither is a bad token.
 ## Credentials
 
 ```bash
-set -a; . ~/.claude/.env; set +a      # NAMECOM_USERNAME, NAMECOM_API_TOKEN
+agent-with-settings namecom bash -s <<'BASH'
+# Put the required helper definitions and API call here.
+BASH
 ```
 
 Basic auth, username and token:

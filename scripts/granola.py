@@ -26,32 +26,23 @@ params 400 — send only `cursor`.
 """
 import argparse
 import json
-import os
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from agent_paths import CONFIG
+from private_settings import setting
 
 BASE_URL = "https://public-api.granola.ai/v1"
 
 
 def load_api_key():
-    if os.environ.get("GRANOLA_API_KEY"):
-        return os.environ["GRANOLA_API_KEY"]
-    for path in (str(CONFIG / ".env"), os.path.expanduser("~/.pi/.env")):
-        try:
-            with open(path) as fh:
-                for line in fh:
-                    line = line.strip()
-                    if line.startswith("GRANOLA_API_KEY="):
-                        return line.split("=", 1)[1].strip().strip("'\"")
-        except FileNotFoundError:
-            continue
-    print("GRANOLA_API_KEY not found (env, configured .env, ~/.pi/.env)", file=sys.stderr)
-    sys.exit(2)
+    key = setting("GRANOLA_API_KEY")
+    if not key:
+        print("GRANOLA_API_KEY not found", file=sys.stderr)
+        sys.exit(2)
+    return key
 
 
 def api_get(path, key):

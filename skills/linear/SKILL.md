@@ -18,7 +18,9 @@ script lacks: projects, labels, relations, ad-hoc queries.
 - Key: `LINEAR_API_KEY` in `~/.claude/.env` (mode 600). Load without printing:
 
   ```bash
-  set -a; . ~/.claude/.env; set +a
+  agent-with-settings linear bash -s <<'BASH'
+  # Put the required helper definitions and API call here.
+  BASH
   ```
 
 - It is a personal API key (`lin_api_…`). The header is the bare key, no

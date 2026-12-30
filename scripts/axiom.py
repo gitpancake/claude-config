@@ -33,22 +33,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from agent_paths import CONFIG
+from private_settings import SHARED, file_value
 
 BASE_URL = os.environ.get("AXIOM_API_BASE", "https://api.axiom.co")
 
 
 def _from_env_files(name):
-    for path in (str(CONFIG / ".env"), os.path.expanduser("~/.pi/.env")):
-        try:
-            with open(path) as fh:
-                for line in fh:
-                    line = line.strip()
-                    if line.startswith(f"{name}="):
-                        return line.split("=", 1)[1].strip().strip("'\"")
-        except FileNotFoundError:
-            continue
-    return None
+    return file_value(name, SHARED)
 
 
 def load_auth():

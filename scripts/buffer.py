@@ -35,16 +35,14 @@ converted to UTC before sending.
 """
 import argparse
 import json
-import os
 import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-from agent_paths import CONFIG
+from private_settings import setting
 
 ENDPOINT = "https://api.buffer.com"
-ENV_FILES = (str(CONFIG / ".env"), "~/.pi/.env")
 PAGE_SIZE = 50
 
 POST_FIELDS = """
@@ -62,18 +60,7 @@ IDEA_FIELDS = "id groupId createdAt content { title text date services }"
 
 
 def read_setting(name):
-    if os.environ.get(name):
-        return os.environ[name]
-    for path in ENV_FILES:
-        try:
-            with open(os.path.expanduser(path)) as fh:
-                lines = [line.strip() for line in fh]
-        except FileNotFoundError:
-            continue
-        matches = [line for line in lines if line.startswith(f"{name}=")]
-        if matches:
-            return matches[-1].split("=", 1)[1].strip().strip("'\"")
-    return None
+    return setting(name, last=True)
 
 
 def load_api_key():

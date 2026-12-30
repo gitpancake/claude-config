@@ -2,7 +2,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/agent-paths.sh" || exit 2
 set -euo pipefail
 
-ENV_FILE="${CLAUDE_ENV_FILE:-$agent_config/.env}"
+settings="$(dirname "${BASH_SOURCE[0]}")/pypi_settings.py"
 PUBLISH_WAIT_SECONDS=90
 
 usage() {
@@ -30,27 +30,10 @@ projectTokenVar() {
   printf '%s_%s\n' "$(accountTokenVar "$index")" "$suffix"
 }
 
-loadEnvFile() {
-  [[ -f $ENV_FILE ]] || return 0
-  set -a
-  # shellcheck disable=SC1090
-  . "$ENV_FILE"
-  set +a
-}
-
-chosenTokenVar() {
-  local index=$1 project=$2 scoped account
-  scoped=$(projectTokenVar "$index" "$project")
-  account=$(accountTokenVar "$index")
-  if [[ -n ${!scoped:-} ]]; then
-    echo "$scoped"
-    return 0
-  fi
-  if [[ -n ${!account:-} ]]; then
-    echo "$account"
-    return 0
-  fi
-  die "no token for $project. Set $scoped (project-scoped) or $account (whole account) in $ENV_FILE"
+tokenSettings() {
+  local index=$1 project=$2
+  shift 2
+  python3 "$settings" "$(projectTokenVar "$index" "$project")" "$(accountTokenVar "$index")" "$@"
 }
 
 indexJsonUrl() {
@@ -124,15 +107,13 @@ case $command in
     ;;
   which-token)
     ((${#positional[@]} == 1)) || usage
-    loadEnvFile
-    chosenTokenVar "$index" "${positional[0]}"
+    tokenSettings "$index" "${positional[0]}"
     exit 0
     ;;
   check | upload) ;;
   *) usage ;;
 esac
 
-loadEnvFile
 dist=$(mktemp -d)
 trap 'rm -rf "$dist"' EXIT
 
@@ -140,7 +121,7 @@ buildDistributions "$repo" "$dist"
 project=$(wheelField "$dist" Name)
 version=$(wheelField "$dist" Version)
 [[ -n $project && -n $version ]] || die "could not read Name and Version from the built wheel"
-tokenVar=$(chosenTokenVar "$index" "$project")
+tokenVar=$(tokenSettings "$index" "$project")
 
 echo "project: $project"
 echo "version: $version"
@@ -159,10 +140,7 @@ fi
 
 [[ $isUntaggedAllowed == true ]] || requireReleasedCommit "$repo" "$version"
 
-uploadArgs=()
-[[ $index == test ]] && uploadArgs+=(--repository testpypi)
-TWINE_USERNAME=__token__ TWINE_PASSWORD=${!tokenVar} TWINE_NON_INTERACTIVE=1 \
-  pipx run twine upload ${uploadArgs[@]+"${uploadArgs[@]}"} "$dist"/*
+tokenSettings "$index" "$project" "$dist"/*
 
 waitUntilPublished "$index" "$project" "$version" ||
   die "upload returned success but $(indexJsonUrl "$index" "$project" "$version") is not live after ${PUBLISH_WAIT_SECONDS}s"

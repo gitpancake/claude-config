@@ -35,7 +35,8 @@ from pathlib import Path
 # Some local clients load this hyphenated script via runpy.run_path.
 if __name__ != "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from agent_paths import CONFIG, TICKETS
+from agent_paths import TICKETS
+from private_settings import ENV, setting
 
 API_URL = "https://api.linear.app/graphql"
 TICKETS_ROOT = TICKETS.resolve()
@@ -59,15 +60,9 @@ def fail(message):
 
 
 def read_setting(name):
-    value = os.environ.get(name)
-    env_file = CONFIG / ".env"
-    if not value and env_file.exists():
-        for line in env_file.read_text().splitlines():
-            key, _, raw = line.partition("=")
-            if key.strip().removeprefix("export ") == name:
-                value = raw.strip().strip("'\"")
+    value = setting(name, (ENV,), last=True)
     if not value:
-        fail(f"{name} missing from env and {env_file}")
+        fail(f"{name} missing from environment and configured .env")
     return value
 
 

@@ -13,8 +13,10 @@ no CLI is installed. `PINECONE_API_KEY` and `PINECONE_INDEX` (the default index 
 ## Credentials
 
 ```bash
-set -a; . ~/.claude/.env; set +a      # PINECONE_API_KEY (starts pcsk_), PINECONE_INDEX
+agent-with-settings pinecone bash -s <<'BASH'
 H=(-H "Api-Key: $PINECONE_API_KEY" -H 'X-Pinecone-Api-Version: 2026-07' -H 'Content-Type: application/json')
+# Run the required API call here.
+BASH
 ```
 
 The header is `Api-Key`, not a bearer token. Never echo the key, never put it

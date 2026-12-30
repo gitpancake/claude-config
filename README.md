@@ -121,7 +121,7 @@ flowchart LR
 
 Two places hold everything that is about you. Both are outside the repo.
 
-**`~/.claude/.env`** holds keys and scalar settings. `.env.example` lists every name. Scripts read it themselves; skills load it with `set -a; . ~/.claude/.env; set +a`.
+**`~/.claude/.env`** holds keys and scalar settings. Python clients read individual settings. Shell skills use `agent-with-settings`. See [private settings](docs/private-settings.md) for file selection, precedence and examples.
 
 **`~/.claude/local/`** holds prose and overrides:
 

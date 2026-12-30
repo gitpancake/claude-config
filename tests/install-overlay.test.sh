@@ -82,6 +82,12 @@ backupCount() {
 
 resetSandbox
 runInstall
+python3 - "$fakeHome/.claude" <<'CHECK' || failures=$((failures + 1))
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+for name in [".env", "local/CLAUDE.md", "local/.generated-settings.json", "settings.json"]:
+    assert (root / name).stat().st_mode & 0o077 == 0, name
+CHECK
 expectJson "first install merges the overlay over the shared file" "$live" \
   '.theme == "dark" and .env.TEAM == "mine" and .permissions.allow == ["Bash(gh:*)","Read"]'
 
@@ -175,6 +181,8 @@ runInstall
 expectJson "a hand edit beats an app edit to the same key in the overlay" "$overlay" '.env.TEAM == "by-hand"'
 expectJson "a hand edit beats an app edit to the same key in the live file" "$live" '.env.TEAM == "by-hand"'
 expectOutput "a same-key conflict names the key" "env.TEAM"
+expectNoOutput "keep the app value private" "from-app"
+expectNoOutput "keep the overlay value private" "by-hand"
 
 resetSandbox
 editJson "$shared" '.tags = ["a", "b"]'

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 source "$REPO_DIR/scripts/agent-paths.sh"
@@ -109,8 +110,7 @@ absorbFilter='
            else . end)) as $absorbed
   | {
       overlay: $absorbed,
-      conflicts: [($editConflicts[] | {key: join("."), app: at($live; .), hand: at($overlay; .)}),
-                  ($removalConflicts[] | {key: join("."), app: null, hand: at($overlay; .)})],
+      conflicts: [($editConflicts + $removalConflicts)[] | join(".")],
       unabsorbed: [$unabsorbed[] | join(".")]
     }
 '
@@ -148,7 +148,7 @@ absorbLiveEdits() {
     [[ -n "$conflictLine" ]] || continue
     isFullyAbsorbed=false
     note "$conflictLine"
-  done < <(printf '%s' "$report" | jq -r '.conflicts[] | "kept your hand edit to \(.key) (Claude Code set \(.app | tojson), the overlay has \(.hand | tojson))"')
+  done < <(printf '%s' "$report" | jq -r '.conflicts[] | "kept your hand edit to \(.)"')
   if hasSameJson "$absorbed" "$overlay"; then
     rm -f "$absorbed"
     $isFullyAbsorbed

@@ -38,26 +38,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from agent_paths import CONFIG
+from private_settings import setting as _load
 
 
 def _endpoint():
     return (os.environ.get("LANGSMITH_ENDPOINT") or "https://api.smith.langchain.com").rstrip("/")
-
-
-def _load(var):
-    if os.environ.get(var):
-        return os.environ[var]
-    for path in (str(CONFIG / ".env"), os.path.expanduser("~/.pi/.env")):
-        try:
-            with open(path) as fh:
-                for line in fh:
-                    line = line.strip()
-                    if line.startswith(var + "="):
-                        return line.split("=", 1)[1].strip().strip("'\"")
-        except FileNotFoundError:
-            continue
-    return None
 
 
 # Tracer sessions to fetch from, if configured.

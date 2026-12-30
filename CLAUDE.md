@@ -167,7 +167,7 @@ Brief = the Linear issue's description, read by lanes from its working copy unde
 
 ## Secrets / Env
 
-Need API key, token, or env var (for a tool call or otherwise) → check `.env.local` (project root) first, then `.env`, then the cross-project shared stores `~/.claude/.env` and `~/.pi/.env` (LangSmith, Axiom, etc; source with `set -a; . ~/.claude/.env; . ~/.pi/.env 2>/dev/null; set +a`). Don't ask the user for a value that's already there. Never hardcode secrets, never echo a full key to output/logs/commits — reference by name (`$OPENAI_API_KEY`), mask when shown. Missing from all → ask. (Per-API auth quirks live in the matching skill — e.g. `langsmith-api` for the dual-header requirement.)
+Use the integration’s loader and its documented lookup order. For shell examples, run the helper and call together inside `agent-with-settings SERVICE bash -s` with a quoted heredoc. Never source a whole environment file or print secret values. For unlisted settings check only the requested name in the project’s .env.local and .env, then the configured .env and Pi fallback. See docs/private-settings.md.
 
 ## Project CLAUDE.md
 

@@ -14,7 +14,9 @@ what the CLI cannot do (cross-project listing, usage, bulk reads).
   without printing it:
 
   ```bash
-  set -a; . ~/.claude/.env.local; set +a
+  agent-with-settings railway bash -s <<'BASH'
+  # Put the required helper definitions and API call here.
+  BASH
   ```
 
 - It is a **workspace token**. Consequences, all verified 2026-09-19:

@@ -12,7 +12,9 @@ The key is `FIREWORKS_API_KEY` in `~/.claude/.env`; the examples use GLM-5.3.
 ## Credentials
 
 ```bash
-set -a; . ~/.claude/.env; set +a      # FIREWORKS_API_KEY (starts fw_)
+agent-with-settings fireworks bash -s <<'BASH'
+# Put the required helper definitions and API call here.
+BASH
 ```
 
 Plain bearer token:

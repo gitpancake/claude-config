@@ -15,9 +15,10 @@ a write endpoint unless the user asks for that specific action in that turn.
 ## Credentials
 
 ```bash
-set -a; . ~/.claude/.env; set +a    # WISE_API_TOKEN, WISE_PROFILE_ID, WISE_PERSONAL_PROFILE_ID
+agent-with-settings wise bash -s <<'BASH'
 curl -sS -H "Authorization: Bearer $WISE_API_TOKEN" -H "accept: application/json" \
   https://api.transferwise.com/v1/profiles
+BASH
 ```
 
 Production `https://api.transferwise.com` · sandbox `https://api.wise-sandbox.com`.

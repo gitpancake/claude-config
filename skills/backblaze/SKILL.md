@@ -17,7 +17,9 @@ before anything else.
 Credentials live in `~/.claude/.env.local` (mode 600):
 
 ```bash
-set -a; . ~/.claude/.env.local; set +a   # B2_KEY_ID, B2_APPLICATION_KEY, B2_REGION
+agent-with-settings backblaze bash -s <<'BASH'
+# Put the required helper definitions and API call here.
+BASH
 ```
 
 Never echo either value, never paste one into a command the user will read
