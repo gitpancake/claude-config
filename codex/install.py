@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import shlex
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -53,6 +54,8 @@ def plan(remove, selected):
             raise SystemExit("Unexpected skill in receipt")
         source = (ROOT if name in ("tdd", "cohere") else ROOT / "codex") / "skills" / name
         link = SKILLS / name
+        if not remove and not (source / "SKILL.md").is_file():
+            raise SystemExit(f"Missing skill {name}")
         owned = receipt["links"].get(name) == str(source)
         if link.is_symlink() or link.exists():
             if not owned or not link.is_symlink() or link.readlink() != source:
@@ -63,8 +66,6 @@ def plan(remove, selected):
             if remove:
                 changes.append((link, None))
         elif not remove:
-            if not (source / "SKILL.md").is_file():
-                raise SystemExit(f"Missing skill {name}")
             receipt["links"][name] = str(source)
             changes.append((link, source))
 
@@ -151,6 +152,15 @@ def main():
         parser.add_argument("--" + name, action="store_true", help="include " + description)
     args = parser.parse_args()
     os.umask(0o077)
+    if not CODEX.is_absolute():
+        raise SystemExit("CODEX_HOME must be absolute")
+    # Validate the same roots as Claude before planning writes. A missing
+    # optional root must not prevent removal of the Codex installation.
+    if args.action != "uninstall":
+        check = subprocess.run(["bash", ROOT / "scripts/agent-paths.sh", "--print0"],
+                               stdout=subprocess.DEVNULL)
+        if check.returncode:
+            raise SystemExit(check.returncode)
     selected = ["tdd"] + [name for name in OPTIONAL if getattr(args, name)]
     changes = plan(args.action == "uninstall", selected)
     for path, value in changes:
