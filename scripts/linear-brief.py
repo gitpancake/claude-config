@@ -354,10 +354,12 @@ def push(target):
 
 def set_state(target, status):
     identifier, path = resolve_target(target)
-    graphql(
+    result = graphql(
         "mutation($id: String!, $i: IssueUpdateInput!) { issueUpdate(id: $id, input: $i) { success } }",
         {"id": identifier, "i": {"stateId": state_id(status)}},
     )
+    if result["issueUpdate"]["success"] is not True:
+        fail("Linear did not confirm the state transition")
     if path:
         lines, title, description, notes = read_brief(path)
         write_brief(path, with_frontmatter_value(lines, "status", status), title, description, notes)

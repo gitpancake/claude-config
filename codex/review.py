@@ -47,12 +47,16 @@ def scopes(paths, revision):
     return result
 
 
-def validate(report, pins, start, files, deleted):
+def checked_candidates(report, pins):
     if report["status"] != "complete" or any(report[k] != v for k, v in pins.items()):
         raise ValueError("Missing or stale review")
     if not isinstance(report["candidates"], list):
         raise ValueError("Missing candidates")
 
+    return report["candidates"]
+
+
+def validate(report, pins, start, files, deleted):
     @lru_cache(None)
     def hunks(path, removed):
         patch = git("diff", "--no-ext-diff", "--no-textconv", "--no-renames", "-U0",
@@ -62,7 +66,7 @@ def validate(report, pins, start, files, deleted):
         return [range(int(h[side]), int(h[side]) + int(h[side + 1] or 1)) for h in matches]
 
     unique = {}
-    for item in report["candidates"]:
+    for item in checked_candidates(report, pins):
         fields = ("file", "cause", "consequence", "confidence", "evidence")
         if not all(isinstance(item[k], str) and item[k].strip() for k in fields):
             raise ValueError("Missing evidence")
