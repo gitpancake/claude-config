@@ -11,6 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+WORKFLOWS = ("briefs", "shipping", "integrations")
+
+
 class Fixture(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="codex fixture ")
@@ -29,12 +32,16 @@ class Fixture(unittest.TestCase):
     def install(self, action, status=0):
         return self.call(sys.executable, ROOT / "codex/install.py", action, "--cohere", status=status)
 
+    def install_all(self):
+        self.call(sys.executable, ROOT / "codex/install.py", "install", "--cohere",
+                  *("--" + name for name in WORKFLOWS))
+
     def test_optional_workflows(self):
-        self.call(sys.executable, ROOT / "codex/install.py", "install", "--briefs", "--shipping")
-        for name in ("briefs", "shipping"):
+        self.install_all()
+        for name in WORKFLOWS:
             self.assertTrue((self.skills / name).samefile(ROOT / "codex/skills" / name))
         self.install("uninstall")
-        for name in ("briefs", "shipping"):
+        for name in WORKFLOWS:
             self.assertFalse((self.skills / name).is_symlink())
 
     def test_lifecycle(self):
@@ -91,7 +98,7 @@ class Fixture(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("codex"), "Codex CLI unavailable")
     def test_discovery(self):
-        self.install("install")
+        self.install_all()
         requests = [
             {"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "fixture", "version": "1"},
              "capabilities": {"experimentalApi": True}}},
@@ -120,7 +127,7 @@ class Fixture(unittest.TestCase):
                         self.fail("Missing app-server response")
                     if req["id"] == 2:
                         items = reply["result"]["data"][0]["skills"]
-                        for name in ("tdd", "cohere"):
+                        for name in ("tdd", "cohere", *WORKFLOWS):
                             self.assertEqual(sum(x["name"] == name and x["enabled"] for x in items), 1)
                     if req["id"] == 3:
                         hooks = reply["result"]["data"][0]["hooks"]

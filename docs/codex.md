@@ -115,3 +115,11 @@ requires an explicit GitHub destination, clean pinned review and named topic
 branch. The helper supports one GitHub.com origin and an existing local
 tracking ref for the base. Use the native tools for other host configurations.
 Run `bash tests/codex-shipping.test.sh` for isolated replay with fake remotes.
+
+## Optional integrations
+
+Pass `--integrations` to preview and install for the [integration guide](../codex/skills/integrations/SKILL.md).
+Use `$integrations draft a Buffer post locally` or ask for a specific service.
+Only the selected guide is needed. The optional check helper previews by default.
+Remote reads require `--read`. No additional Sentry installation is needed
+where the existing CLI skill is already available.
