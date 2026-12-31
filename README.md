@@ -66,6 +66,7 @@ The lane reaper runs `wt-gc` under `/bin/bash`. If your lanes live under `~/Docu
 From a stable checkout, run `python3 codex/install.py preview --cohere` to see
 planned changes. [Codex installation and guard coverage](docs/codex.md) covers
 installation, hook review and removal. The Claude installer stays separate.
+See [scoped instructions and project memory](docs/project-notes.md) for opt-in notes and rollback.
 
 ## What you get
 
