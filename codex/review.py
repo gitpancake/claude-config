@@ -93,7 +93,12 @@ def review(args):
     if git("rev-parse", "--show-prefix").strip():
         raise ValueError("Run from the repository root")
     pins = dict(base=pin(args.base), head=pin(args.head))
-    if args.state in ("closed", "draft", "trivial") or args.reviewed == [pins["base"], pins["head"]]:
+    if args.publication is not None:
+        if not re.fullmatch("[0-9a-f]{64}", args.publication):
+            raise ValueError("Invalid publication digest")
+        pins["publication"] = args.publication
+    reviewed = args.publication is None and args.reviewed == [pins["base"], pins["head"]]
+    if args.state in ("closed", "draft", "trivial") or reviewed:
         return dict(pins, status="skipped", reason=args.state if args.state != "open" else "reviewed")
     start = git("merge-base", pins["base"], pins["head"]).strip()
     paths = set(diff(start, pins["head"], "--name-only", "-z").split("\0")) - {""}
@@ -113,6 +118,7 @@ if __name__ == "__main__":
     parser.add_argument("head", nargs="?", default="HEAD")
     parser.add_argument("--state", choices=["open", "draft", "closed", "trivial"], default="open")
     parser.add_argument("--reviewed", nargs=2, metavar=("BASE_SHA", "HEAD_SHA"))
+    parser.add_argument("--publication", help="digest of the planned publication")
     parser.add_argument("--report", action="store_true", help="check JSON from stdin")
     try:
         print(json.dumps(review(parser.parse_args()), sort_keys=True, indent=2))
