@@ -17,6 +17,9 @@ Subcommands
                          status). Creates the file when none carries the id;
                          that needs a project-scoped $TICKETS_DIR.
   pickup <TEAM-N>        Verify checkout and project before refreshing a brief.
+  work-item <TEAM-N|brief>  Print the local v1 work item as JSON.
+  approve <TEAM-N|brief>    Grant local implementation for the current scope.
+  revoke <TEAM-N|brief>     Remove the local implementation grant.
   push <brief>           Overwrite the issue's title and description from the file.
   state <TEAM-N|brief> <draft|open|in-progress|in-review|done|cancelled>
                          Move the issue and mirror `status:` into the file.
@@ -38,12 +41,12 @@ from pathlib import Path
 # Some local clients load this hyphenated script via runpy.run_path.
 if __name__ != "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+import work_item
 from agent_paths import TICKETS
 from private_settings import ENV, setting
 
 API_URL = "https://api.linear.app/graphql"
 TICKETS_ROOT = TICKETS.resolve()
-LOCAL_NOTES_HEADING = "## Local notes"
 STATE_NAME_BY_STATUS = {
     "draft": "Backlog",
     "open": "Todo",
@@ -54,8 +57,8 @@ STATE_NAME_BY_STATUS = {
 }
 STATUS_BY_STATE_NAME = {name: status for status, name in STATE_NAME_BY_STATUS.items()}
 STATUS_BY_STATE_NAME["Duplicate"] = "cancelled"
-ISSUE_ID_PATTERN = re.compile(r"^[A-Za-z]+-\d+$")
-ISSUE_FIELDS = "id identifier title description url state { name } labels { nodes { name } }"
+ISSUE_ID_PATTERN = work_item.ISSUE_ID
+ISSUE_FIELDS = "project { name } id identifier title description url state { name } labels { nodes { name } }"
 
 
 def fail(message):
@@ -110,12 +113,13 @@ def with_frontmatter_value(lines, key, value):
 
 
 def split_body(body):
-    scope, marker, notes = body.partition(f"\n{LOCAL_NOTES_HEADING}")
+    marker = work_item.LOCAL_NOTES.search(body)
+    scope, notes = (body[:marker.start()], body[marker.start():]) if marker else (body, "")
     title_match = re.search(r"^# (.+)$", scope, re.MULTILINE)
     if not title_match:
         fail("brief has no '# <title>' heading")
     description = scope[title_match.end():].strip()
-    return title_match.group(1).strip(), description, f"{marker}{notes}".strip()
+    return title_match.group(1).strip(), description, notes.rstrip("\n")
 
 
 def write_brief(path, lines, title, description, notes):
@@ -189,17 +193,25 @@ def fetch_issue(identifier):
 
 
 def find_brief_by_issue(identifier):
-    pattern = re.compile(rf"^linear:\s*{re.escape(identifier)}\s*$", re.MULTILINE | re.IGNORECASE)
-    for path in sorted(TICKETS_ROOT.rglob("*.md")):
+    pattern = re.compile(rf"\s*linear\s*:\s*{re.escape(identifier)}\s*", re.IGNORECASE)
+    found = None
+    for path in TICKETS_ROOT.rglob("*.md"):
         with path.open(errors="ignore") as source:
-            head = source.read(2000)
-        if pattern.search("\n".join(split_frontmatter(head)[0])):
-            return path
-    return None
+            if source.readline() != "---\n":
+                continue
+            for line in source:
+                if line == "---\n":
+                    break
+                if pattern.fullmatch(line):
+                    if found is not None:
+                        fail("ambiguous tracker ID across cached briefs")
+                    found = path
+                    break
+    return found
 
 
 def resolve_target(target):
-    if ISSUE_ID_PATTERN.match(target):
+    if ISSUE_ID_PATTERN.fullmatch(target):
         identifier = target.upper()
         return identifier, find_brief_by_issue(identifier)
     path = Path(target)
@@ -207,6 +219,36 @@ def resolve_target(target):
     if not identifier:
         fail(f"{path} has no linear: id; run `linear-brief.py file {path}`")
     return identifier, path
+
+
+def without_grant(lines):
+    return [line for line in lines if line.partition(":")[0].strip().lower() != work_item.GRANT]
+
+
+def local_item(target, command):
+    identifier, path = resolve_target(target)
+    if not path:
+        fail("no cached brief")
+    project, _ = project_and_area(path)
+    lines, body = split_frontmatter(path.read_text())
+    title, description, _ = split_body(body)
+    if command == "revoke":
+        path.write_text("---\n" + "\n".join(without_grant(lines)) + "\n---\n" + body)
+        return
+    if not ISSUE_ID_PATTERN.fullmatch(identifier):
+        fail("invalid tracker ID")
+    if not ISSUE_ID_PATTERN.fullmatch(target) and find_brief_by_issue(identifier) != path.resolve():
+        fail("ambiguous tracker ID")
+    try:
+        item = work_item.project_item(project, lines, title, description)
+    except ValueError as error:
+        fail(str(error))
+    if command == "approve":
+        value = f"v{item['version']}:{item['scope_digest']}"
+        lines = with_frontmatter_value(lines, work_item.GRANT, value)
+        path.write_text("---\n" + "\n".join(lines) + "\n---\n" + body)
+    else:
+        print(json.dumps(item))
 
 
 def parent_issue_id(path):
@@ -302,24 +344,28 @@ def new_brief_path(issue):
 def pull(target):
     identifier, path = resolve_target(target)
     issue = fetch_issue(identifier)
+    if not issue or issue["identifier"] != identifier.upper():
+        fail("mismatched tracker ID")
     return save_issue(issue, path)
 
 
 def pickup(identifier):
     if not ISSUE_ID_PATTERN.fullmatch(identifier):
         fail("expected TEAM-N")
-    issue = graphql(
-        f"query($id: String!) {{ issue(id: $id) {{ {ISSUE_FIELDS} project {{ name }} }} }}",
-        {"id": identifier.upper()},
-    )["issue"]
+    issue = fetch_issue(identifier.upper())
+    if not issue or issue["identifier"] != identifier.upper():
+        fail("mismatched tracker ID")
     project = project_directory()
-    if (project.parent != TICKETS_ROOT or not issue or not issue.get("project")
+    if (project.parent != TICKETS_ROOT or not issue.get("project")
             or project.name != issue["project"]["name"]):
         fail("select the matching Linear project with TICKETS_DIR")
     root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
     branch = subprocess.check_output(["git", "branch", "--show-current"], text=True).strip()
-    targets = re.findall(r"^\*\*Repository\*\* +`?([^\s`]+)`?(?= +·| *$)", issue["description"] or "", re.M)
-    if targets != [root.name] or not branch:
+    try:
+        target = work_item.repository(issue["description"] or "")
+    except ValueError as error:
+        fail(str(error))
+    if target != root.name or not branch:
         fail("missing or mismatched repository declaration or detached branch")
     path = find_brief_by_issue(issue["identifier"])
     if path and not path.resolve().is_relative_to(project):
@@ -330,8 +376,22 @@ def pickup(identifier):
 
 def save_issue(issue, path):
     status = STATUS_BY_STATE_NAME.get(issue["state"]["name"], "open")
+    if work_item.LOCAL_NOTES.search(issue["description"] or ""):
+        fail("remote description contains the reserved local notes heading")
     if path:
-        lines, _, _, notes = read_brief(path)
+        lines, title, description, notes = read_brief(path)
+        if lines != without_grant(lines):
+            project, _ = project_and_area(path)
+            try:
+                current = work_item.project_item(project, lines, title, description)
+                incoming = work_item.project_item(project, lines, issue["title"], issue["description"] or "")
+                keep = (current["implementation_approved"] and incoming["implementation_approved"]
+                        and current["tracker_id"] == issue["identifier"]
+                        and (issue.get("project") or {}).get("name") == project)
+            except ValueError:
+                keep = False
+            if not keep:
+                lines = without_grant(lines)
     else:
         path = new_brief_path(issue)
         lines = [f"slug: {path.stem}", f"area: {path.parent.name}", "shape: single"]
@@ -369,7 +429,7 @@ def set_state(target, status):
 def link(brief, identifier):
     path = Path(brief)
     lines, title, description, notes = read_brief(path)
-    write_brief(path, with_frontmatter_value(lines, "linear", identifier.upper()), title, description, notes)
+    write_brief(path, with_frontmatter_value(without_grant(lines), "linear", identifier.upper()), title, description, notes)
     print(f"{identifier.upper()}  linked  {path}")
 
 
@@ -412,6 +472,8 @@ def main():
     commands.add_parser("locate").add_argument("identifier")
     commands.add_parser("pickup").add_argument("identifier")
     commands.add_parser("pull").add_argument("target")
+    for command in ("work-item", "approve", "revoke"):
+        commands.add_parser(command).add_argument("target")
     commands.add_parser("push").add_argument("target")
     state_parser = commands.add_parser("state")
     state_parser.add_argument("target")
@@ -439,6 +501,8 @@ def main():
         pickup(args.identifier)
     if args.command == "pull":
         pull(args.target)
+    if args.command in ("work-item", "approve", "revoke"):
+        local_item(args.target, args.command)
     if args.command == "push":
         push(args.target)
     if args.command == "state":
