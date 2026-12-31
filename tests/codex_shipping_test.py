@@ -38,6 +38,10 @@ case "${0##*/} $1" in
   'git ls-remote') echo upstream >> "$HOME/operations"; printf '%s\\trefs/heads/release\\n' "$BASE" ;;
   'git push') echo "push $3" >> "$HOME/operations" ;;
   'git '*) exec "$REAL_GIT" "$@" ;;
+  'gh api') echo account >> "$HOME/operations"; echo example ;;
+  'gh repo')
+    echo destination >> "$HOME/operations"
+    printf '{"nameWithOwner":"example/fixture","visibility":"PRIVATE","viewerPermission":"%s"}\\n' "${ROLE:-WRITE}" ;;
   'gh pr')
     echo "$2" >> "$HOME/operations"
     case "$2" in
@@ -57,6 +61,7 @@ esac
             shutil.copy(ROOT / "codex" / name, self.tool.parent)
         bridge = home / "scripts/linear-brief.py"
         bridge.parent.mkdir()
+        shutil.copy(ROOT / "scripts/github-preflight.py", bridge.parent)
         bridge.write_text("""import os, sys
 with open(os.environ['HOME'] + '/operations', 'a') as log:
     print(*sys.argv[1:], file=log)
@@ -93,7 +98,7 @@ sys.exit(int(os.environ.get('LINEAR_FAIL', '0')))
         self.assertEqual(self.git("rev-parse", "HEAD^"), before)
         self.assertEqual(self.run_ship(ok=False), [])
         self.head = simplified
-        self.assertEqual(self.run_ship(), ["checks", "list", "upstream", f"push {simplified}:refs/heads/topic",
+        self.assertEqual(self.run_ship(), ["checks", "account", "destination", "list", "upstream", f"push {simplified}:refs/heads/topic",
                                            "create", "state T-1 in-review"])
 
     def test_stop_at_findings(self):
@@ -107,14 +112,18 @@ sys.exit(int(os.environ.get('LINEAR_FAIL', '0')))
         (self.repo / "feature").write_text("uncommitted edits")
         self.assertEqual(self.run_ship(ok=False), [])
 
+    def test_no_write_without_verified_access(self):
+        self.env["ROLE"] = "READ"
+        self.assertEqual(self.run_ship(ok=False), ["checks", "account", "destination"])
+
     def test_blockers(self):
         self.env["FAIL"] = "1"
         self.assertEqual(self.run_ship(ok=False), ["checks"])
         self.env.update(FAIL="0", BASE=self.head)
-        self.assertEqual(self.run_ship(ok=False), ["checks", "list", "upstream"])
+        self.assertEqual(self.run_ship(ok=False), ["checks", "account", "destination", "list", "upstream"])
         self.env["BASE"] = self.base
         self.body.write_text("Closes T-1")
-        self.assertEqual(self.run_ship(ok=False), ["checks", "list"])
+        self.assertEqual(self.run_ship(ok=False), ["checks", "account", "destination", "list"])
         self.git("update-ref", "refs/remotes/origin/release", self.head)
         self.assertEqual(self.run_ship(ok=False), [])
 
@@ -124,10 +133,10 @@ sys.exit(int(os.environ.get('LINEAR_FAIL', '0')))
         pr = dict(baseRefName="release", headRefName="topic", isCrossRepository=False,
                   url="https://example.invalid/pr/1")
         self.env.update(PRS=json.dumps([pr]), LINEAR_FAIL="0")
-        self.assertEqual(self.run_ship(), ["checks", "list", "upstream", f"push {self.head}:refs/heads/topic",
+        self.assertEqual(self.run_ship(), ["checks", "account", "destination", "list", "upstream", f"push {self.head}:refs/heads/topic",
                                            "state T-1 in-review"])
         self.env["PRS"] = json.dumps([dict(pr, baseRefName="main")])
-        self.assertEqual(self.run_ship(ok=False), ["checks", "list"])
+        self.assertEqual(self.run_ship(ok=False), ["checks", "account", "destination", "list"])
 
 
 if __name__ == "__main__":
