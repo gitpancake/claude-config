@@ -1,4 +1,4 @@
-"""Check a reviewed branch. Publication requires explicit --publish OWNER/REPO."""
+"""Check a reviewed branch. Prepare evidence separately before authorized publication."""
 import argparse
 import json
 from pathlib import Path
@@ -8,7 +8,9 @@ import sys
 
 from review import checked_candidates, git, pin
 
-BRIDGE = Path(__file__).resolve().parents[1] / "scripts/linear-brief.py"
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import publication
 
 
 def snapshot(args):
@@ -22,31 +24,15 @@ def snapshot(args):
     return branch
 
 
-def preflight(args, branch):
-    repo = args.publish
-    # Refresh the earlier read-only evidence after checks and before any write.
-    subprocess.run([sys.executable, "-B", str(BRIDGE.with_name("github-preflight.py")), repo],
-                   check=True)
-    prs = json.loads(subprocess.check_output([
-        "gh", "pr", "list", "--repo", "github.com/" + repo, "--head", branch, "--state", "open",
-        "--json", "baseRefName,headRefName,isCrossRepository,url",
-    ]))
-    if prs:
-        if (len(prs) != 1 or prs[0]["isCrossRepository"] or prs[0]["headRefName"] != branch
-                or prs[0]["baseRefName"] != args.base):
-            raise SystemExit("Ambiguous PR or changed base. Inspect the PR before shipping.")
-        return prs[0]["url"], None
-    if not args.title or not args.body:
-        raise SystemExit("Supply the approved title and body for a new PR.")
-    body = args.body.read_text().strip()
-    template = Path(".github/PULL_REQUEST_TEMPLATE.md")
-    if template.is_file():
-        for line in template.read_text().splitlines():
-            if line.startswith("#") and line not in body.splitlines():
-                raise SystemExit("Missing PR template heading.")
-    if not body or (args.ticket and body.splitlines()[-1] != "Closes " + args.ticket):
-        raise SystemExit("Check the PR body and closing ticket reference.")
-    return None, body
+def transition(ticket):
+    bridge = [sys.executable, "-B", str(SCRIPTS / "linear-brief.py")]
+    issues = subprocess.check_output([*bridge, "list", "--all"], text=True)
+    states = [line.split("\t")[1] for line in issues.splitlines() if line.startswith(ticket + "\t")]
+    if states == ["In Review"]:
+        return
+    if states != ["In Progress"]:
+        raise SystemExit("Verify the linked issue and its current state.")
+    subprocess.run([*bridge, "state", ticket, "in-review"], check=True)
 
 
 def ship(args):
@@ -55,31 +41,38 @@ def ship(args):
         raise SystemExit("No branch changes to ship.")
     if args.ticket and not re.fullmatch(r"[A-Za-z]+-\d+", args.ticket):
         raise SystemExit("Expected TEAM-N.")
-    if args.publish:
-        # The caller supplies the raw native review on stdin. Keep all candidates
-        # visible for discussion, including those filtered by evidence checks.
-        if checked_candidates(json.load(sys.stdin), dict(base=args.base_sha, head=args.head)):
-            raise SystemExit("Review has candidates. Stop for discussion.")
-    subprocess.run(args.check, check=True)
-    if not args.publish:
+    repo = args.plan or args.prepare or args.publish
+    if repo is None:
+        subprocess.run(args.check, check=True)
         snapshot(args)
         print("Checks passed. Stopped before publication.")
         return
-    url, body = preflight(args, branch)
-    upstream = git("ls-remote", "--exit-code", "origin", "refs/heads/" + args.base).split()
-    if upstream != [args.base_sha, "refs/heads/" + args.base] or snapshot(args) != branch:
-        raise SystemExit("Branch or upstream changed. Refresh and repeat review.")
-    subprocess.run(["git", "push", "origin", args.head + ":refs/heads/" + branch], check=True)
-    if not url:
-        url = subprocess.check_output([
-            "gh", "pr", "create", "--repo", "github.com/" + args.publish, "--head", branch,
-            "--base", args.base, "--title", args.title, "--body-file", "-",
-        ], text=True, input=body).strip()
+    plan = publication.context(args, repo, branch, git)
+    key = publication.digest(plan)
+    if args.plan:
+        print(key)
+        return
+    if not args.evidence:
+        raise SystemExit("Supply an evidence path.")
+    report = json.load(sys.stdin)
+    pins = dict(base=args.base_sha, head=args.head, publication=key)
+    if checked_candidates(report, pins):
+        raise SystemExit("Review has candidates. Stop for discussion.")
+
+    def refresh():
+        if publication.context(args, repo, snapshot(args), git) != plan:
+            raise SystemExit("Publication inputs changed.")
+        return publication.remote(plan, git)
+
+    if args.prepare:
+        initial = publication.remote(plan, git)
+        print(publication.prepare(plan, report, initial, args.evidence, refresh))
+        return
+    initial = publication.authorized(plan, report, args.evidence, args.approved)
+    url = publication.publish(plan, initial, refresh, git)
     print(url, flush=True)
     if args.ticket:
-        result = subprocess.run([sys.executable, str(BRIDGE), "state", args.ticket, "in-review"])
-        if result.returncode:
-            raise SystemExit("PR exists. Verify its state and retry only the Linear transition.")
+        transition(args.ticket)
 
 
 def main():
@@ -87,7 +80,13 @@ def main():
     parser.add_argument("--base", required=True, help="actual origin branch name")
     parser.add_argument("--base-sha", required=True)
     parser.add_argument("--head", required=True)
-    parser.add_argument("--publish", metavar="OWNER/REPO")
+    stage = parser.add_mutually_exclusive_group()
+    for name in ("--plan", "--prepare", "--publish"):
+        stage.add_argument(name, metavar="OWNER/REPO")
+    parser.add_argument("--preflight", type=Path)
+    parser.add_argument("--scan")
+    parser.add_argument("--evidence", type=Path)
+    parser.add_argument("--approved")
     parser.add_argument("--ticket")
     parser.add_argument("--title")
     parser.add_argument("--body", type=Path)

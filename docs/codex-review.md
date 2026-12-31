@@ -28,6 +28,21 @@ instead of branch names. Both commits must already exist locally.
   stale snapshot means `incomplete`. Report what blocked review and retry
   against current pins. Never count an incomplete review as clean.
 
+## Review for publication
+
+For a shipping request, first follow the shipping skill through `--plan`.
+Pass `--publication "$PUBLICATION"` to both review commands. Give the reviewer
+the destination, topic and base branches, intended PR text and ticket along
+with the plan. Include the plan's exact `publication` digest in the raw JSON
+report next to `base` and `head`. A commit-only review cannot skip this step.
+Keep review-only requests on the ordinary two-pin workflow.
+
+The digest covers the separate GitHub preflight result, both commits, outgoing
+history and metadata, branch names, exact title and body, ticket and check
+and scan commands. If any input changes, regenerate the plan and repeat the
+review. Keep the raw report for preparation. Filtered findings cannot replace
+raw candidates. Neither a clean report nor local evidence authorizes a write.
+
 ## Review a ready plan
 
 Use this instruction with the plan from the helper.

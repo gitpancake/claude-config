@@ -90,6 +90,17 @@ esac
         self.assertIn("api/CLAUDE.md", plan["files"]["api/lib/math.py"])
         self.assertEqual(plan["files"]["other"], ["AGENTS.override.md"])
 
+    def test_publication_requires_matching_context(self):
+        context = "a" * 64
+        args = ("--publication", context)
+        self.assertEqual(self.review(*args)["publication"], context)
+        report = dict(base=self.base, head=self.head, status="complete", candidates=[])
+        for stale in (report, dict(report, publication="b" * 64)):
+            self.review(*args, "--report", report=stale, status=2)
+        checked = self.review(*args, "--report", report=dict(report, publication=context))
+        self.assertEqual(checked["publication"], context)
+        self.assertEqual(self.review(*args, "--reviewed", self.base, self.head)["status"], "ready")
+
     def test_eligibility(self):
         for state in ("draft", "closed", "trivial"):
             self.assertEqual(self.review("--state", state)["status"], "skipped")

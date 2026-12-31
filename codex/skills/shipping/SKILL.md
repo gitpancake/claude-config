@@ -30,50 +30,71 @@ only approved fixes, then rerun checks and review on the new pins.
 
 ## Ship
 
-Use the repository's final test command and privacy checks, including a
-scan of every outgoing commit, PR text and author metadata. Wrap multiple
-checks in one trusted script that stops on failure. For local verification
-run this with the actual check command and its arguments after the separator.
+For local checks alone, use the repository's final check command. Wrap
+multiple checks in a trusted script that stops on failure.
 
 ```sh
 python3 -B "$CONFIG/codex/ship.py" --base "$BASE" --base-sha "$BASE_SHA" --head "$HEAD_SHA" -- "${CHECK[@]}"
 ```
 
-Before requesting approval, run this separately from the publication command.
+For publication, first confirm the destination and prepare the exact title
+and UTF-8 body file, including trailing newlines. Reuse the unchanged text of
+an existing same-repository PR. For a new PR follow the repository template.
+Otherwise explain the change, preserved behaviour, tests and remaining
+uncertainties. End with `Closes TEAM-N` for a linked issue. Omit the ticket
+option for unlinked work.
+
+Run GitHub preflight separately in the target checkout. Save the JSON in a
+private directory outside the checkout. Stop on failure and inspect the
+account, including whether a collaborator is expected.
 
 ```sh
-python3 -B "$CONFIG/scripts/github-preflight.py" "$OWNER_REPO"
+python3 -B "$CONFIG/scripts/github-preflight.py" "$OWNER_REPO" > "$PREFLIGHT"
 ```
 
-Stop if verification fails. Match the branch and head against the reviewed
-snapshot. State the signed-in account, destination, visibility, permission,
-branch, commit and privacy scan result in the request. Check collaborators
-against the intended account. Repeat if anything changes.
-
-Confirm the exact destination and authorization for publishing and ticket
-updates. Without permission stop before any remote write. Reuse the open
-same-repository PR without changing its description. For a new PR follow
-every section of the repository template. Otherwise explain the change,
-preserved behaviour, tests and remaining uncertainties. End with
-`Closes TEAM-N` for a linked issue. Review the complete text before sending.
-
-For authorized publication add the following options before the separator
-and redirect stdin from the raw R1 report. Omit ticket options for unlinked
-work. Do not use a filtered report or fabricate a clean review.
+Use a trusted local privacy scanner as SCAN. It receives one JSON object on
+stdin with the outgoing commit IDs in `commits`, raw Git log entries in
+`metadata`, `title`, `body`, destination and pins. It must inspect every
+outgoing commit's changes, messages, author and committer details and the
+full PR text for secrets and personal data. Exit zero only on a complete
+clean scan. Stop if no such scanner is available. Keep sensitive input out
+of logs.
 
 ```sh
-python3 -B "$CONFIG/codex/ship.py" --base "$BASE" --base-sha "$BASE_SHA" --head "$HEAD_SHA" \
-  --publish "$OWNER_REPO" --title "$TITLE" --body "$BODY" --ticket "$TICKET" \
-  -- "${CHECK[@]}" < "$REPORT"
+SHIP=(python3 -B "$CONFIG/codex/ship.py" --base "$BASE" --base-sha "$BASE_SHA" --head "$HEAD_SHA")
+INPUTS=(--preflight "$PREFLIGHT" --title "$TITLE" --body "$BODY" --ticket "$TICKET" --scan "$SCAN")
+PUBLICATION=$("${SHIP[@]}" --plan "$OWNER_REPO" "${INPUTS[@]}" -- "${CHECK[@]}")
 ```
 
-The helper reruns checks, validates the destination and base, pushes the
-pinned topic commit and creates or reuses one PR. It moves a linked issue
-to in-review. If that transition fails, verify the PR and current issue
-state. Retry only `python3 "$CONFIG/scripts/linear-brief.py" state "$TICKET" in-review`
-if still needed. If PR creation was interrupted, look up the remote branch
-and PR before retrying. Verify CI and report the URL. Leave completion to
-the merge integration or a separately authorized transition after merge.
+Follow the Review section with `--publication "$PUBLICATION"`. Supply the
+raw report on stdin. Use a fresh private evidence path outside the checkout.
+
+```sh
+"${SHIP[@]}" --prepare "$OWNER_REPO" "${INPUTS[@]}" --evidence "$EVIDENCE" -- "${CHECK[@]}" < "$REPORT"
+```
+
+Preparation runs checks and the scan, saves evidence and prints its digest.
+Stop on any failure or finding. Show the user the digest, signed-in account,
+destination, visibility, permission, branch, commit, base, exact PR text,
+checks and privacy result. Ask explicitly for the push, PR creation or reuse
+and any linked ticket update. A digest, implementation profile or write
+access grants no permission. Stop on refusal or missing approval.
+
+Only after the user authorizes these exact actions set APPROVED to the
+approved evidence digest. Never chain preparation into publication.
+
+```sh
+"${SHIP[@]}" --publish "$OWNER_REPO" "${INPUTS[@]}" --evidence "$EVIDENCE" --approved "$APPROVED" -- "${CHECK[@]}" < "$REPORT"
+```
+
+Changed inputs require fresh preflight, review, checks, scan and consent.
+On interruption inspect the remote branch, PR and linked issue. With
+continuing authorization for the same evidence, rerun only the publication
+command. It checks current state, skips completed writes and moves a linked
+issue from In Progress to In Review only if needed. Stop on uncertain state.
+A closed, merged or ambiguous PR on the same branch requires manual review.
+Verify CI and report the URL. Leave completion to the merge integration or
+a separately authorized transition after merge.
 
 ## Address-feedback
 
