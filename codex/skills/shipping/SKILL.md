@@ -39,6 +39,17 @@ run this with the actual check command and its arguments after the separator.
 python3 -B "$CONFIG/codex/ship.py" --base "$BASE" --base-sha "$BASE_SHA" --head "$HEAD_SHA" -- "${CHECK[@]}"
 ```
 
+Before requesting approval, run this separately from the publication command.
+
+```sh
+python3 -B "$CONFIG/scripts/github-preflight.py" "$OWNER_REPO"
+```
+
+Stop if verification fails. Match the branch and head against the reviewed
+snapshot. State the signed-in account, destination, visibility, permission,
+branch, commit and privacy scan result in the request. Check collaborators
+against the intended account. Repeat if anything changes.
+
 Confirm the exact destination and authorization for publishing and ticket
 updates. Without permission stop before any remote write. Reuse the open
 same-repository PR without changing its description. For a new PR follow

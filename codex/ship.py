@@ -24,14 +24,9 @@ def snapshot(args):
 
 def preflight(args, branch):
     repo = args.publish
-    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
-        raise SystemExit("Expected OWNER/REPO.")
-    urls = git("remote", "get-url", "--push", "--all", "origin").splitlines()
-    if len(urls) != 1 or git("remote", "get-url", "origin").strip() != urls[0]:
-        raise SystemExit("Expected one matching origin for fetch and push.")
-    if urls[0].removesuffix(".git") not in (
-            "git@github.com:" + repo, "https://github.com/" + repo, "ssh://git@github.com/" + repo):
-        raise SystemExit("Verify the origin push destination before shipping.")
+    # Refresh the earlier read-only evidence after checks and before any write.
+    subprocess.run([sys.executable, "-B", str(BRIDGE.with_name("github-preflight.py")), repo],
+                   check=True)
     prs = json.loads(subprocess.check_output([
         "gh", "pr", "list", "--repo", "github.com/" + repo, "--head", branch, "--state", "open",
         "--json", "baseRefName,headRefName,isCrossRepository,url",
