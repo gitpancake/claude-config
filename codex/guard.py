@@ -7,8 +7,7 @@ from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parents[1] / "hooks"
 sys.path.insert(0, str(HOOKS))
-from interactive_policy import check_command
-from worktree_policy import check
+from interactive_policy import Command, Write, decide
 
 
 def patch_paths(patch):
@@ -41,12 +40,16 @@ def run(event):
     if not isinstance(command, str) or not command or not Path(cwd).is_absolute():
         raise ValueError("Invalid tool arguments")
     if tool == "apply_patch":
-        check(cwd, patch_paths(command), strict=True)
+        operation = Write(cwd, patch_paths(command), strict=True)
     elif tool == "Bash":
-        home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-        check_command(cwd, command, home / "private-push.json")
+        operation = Command(cwd, command)
     else:
         raise ValueError("Unsupported write tool")
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    decision = decide(operation, home / "private-push.json")
+    # This adapter cannot express an interactive approval request.
+    if decision.action != "allow":
+        raise ValueError(decision.reason)
 
 
 if __name__ == "__main__":

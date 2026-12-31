@@ -144,6 +144,36 @@ class Fixture(unittest.TestCase):
                       data={"tool_name": "Bash", "cwd": str(self.home),
                             "tool_input": {"command": command}})
 
+    def test_neutral_guard_protocol(self):
+        # Exercise both native output and the minimal stdin boundary.
+        script = 'source "$1"; guard_command check_fixture'
+        for action in ("deny", "ask"):
+            result = subprocess.run(
+                ["bash", "-c", "check_fixture() { guard_" + action +
+                 " dummy; }; " + script, "guard", ROOT / "hooks/_guard.sh"],
+                input=b"/fixture\0private fixture\0", capture_output=True, env=self.env)
+            self.assertEqual((result.returncode, result.stdout, result.stderr),
+                             (0, action.encode() + b"\n", b""))
+
+        import runpy
+        from unittest.mock import patch
+        with patch.object(sys, "path", sys.path.copy()):
+            adapter = runpy.run_path(str(ROOT / "codex/guard.py"))
+            policy = adapter["decide"].__globals__
+            replies = [subprocess.CompletedProcess([], 0, answer, "")
+                       for answer in ("ask", "deny")]
+            with patch.object(subprocess, "run", side_effect=replies) as calls:
+                decision = adapter["decide"](policy["Command"]("/fixture", "git push | head"),
+                                             self.home / "no-policy")
+            self.assertEqual(decision.action, "deny")
+            self.assertEqual(calls.call_count, 2)
+            self.assertEqual(calls.call_args.kwargs["input"], "/fixture\0git push | head\0")
+            event = {"tool_name": "Bash", "cwd": "/fixture",
+                     "tool_input": {"command": "git push"}}
+            with patch.object(subprocess, "run", return_value=replies[0]):
+                with self.assertRaisesRegex(ValueError, "approval"):
+                    adapter["run"](event)
+
     def test_guards(self):
         repo = self.home / "project"
         wt = repo / ".claude/worktrees/feature"
