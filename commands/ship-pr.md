@@ -58,6 +58,20 @@ rebase puts the lost line in the diff `/code-review` reads.
 3. After a rebase, re-run the `LOG_LINES` and `DIFF_STAT` commands from §0. `/code-review`
    in §4 reviews the rebased diff. A clean replay needs no local re-verify.
 
+**Before each push**, including retries and lane follow-ups, scan outgoing commits,
+author metadata and PR text for secrets and personal data. Run the following as a
+separate read-only step from the target checkout. Use the intended OWNER/REPO.
+
+```sh
+python3 -B "$(agent-paths config)/scripts/github-preflight.py" OWNER/REPO
+```
+
+Stop on failure. Include the returned account, repository, visibility, permission,
+branch and commit plus the scan result when requesting approval. Check the
+account against the intended owner or authorized collaborator. Access alone
+does not authorize publication. Repeat after any change to the destination,
+account or commit. Never combine this check with the push in one request.
+
 Then `git push -u origin HEAD`. Branch already pushed → never force-push without the
 confirmation `commands/rebase.md` §5 requires. Rejected → `git pull --rebase`, resolve,
 push again. Surface conflicts; don't resolve silently.
