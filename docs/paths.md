@@ -1,5 +1,7 @@
 # Installation paths
 
+See [portable setup and rollback](portable-install.md) for a complete two-client rehearsal.
+
 The checkout holds the source. The installer links it into the configuration directory.
 Keep the checkout in a stable location. Removing a temporary worktree breaks links to it.
 
