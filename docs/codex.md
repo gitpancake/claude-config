@@ -131,3 +131,4 @@ Use `$workflows diagnose` or `$workflows handoff` for one focused procedure.
 TDD, brief and shipping operations retain their own entry points.
 
 See the [capability review](codex-discovery.md) before adding providers.
+See the [parity release checklist](parity-checklist.md) for coverage and remaining gaps.
