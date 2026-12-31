@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from prepare import cases, packet, prepare, ROLES
+from prepare import expand, cases, packet, prepare, ROLES
 
 
 class Pilot(unittest.TestCase):
@@ -14,6 +14,19 @@ class Pilot(unittest.TestCase):
             self.assertNotEqual(base, head)
             for source in (base, head):
                 compile(source, key, "exec")
+
+    def test_expansion(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "batch"
+            schedule = expand(root)
+            self.assertCountEqual([r for _, r in schedule], ROLES)
+            for i, (_, role) in enumerate(schedule, 1):
+                task = (root / f"{i:02}.txt").read_text()
+                self.assertNotIn(role, task)
+                for index, row in enumerate(cases()):
+                    self.assertEqual(task.count(packet(row)), int(index >= 2))
+            with self.assertRaises(FileExistsError):
+                expand(root)
 
     def test_blinding(self):
         with tempfile.TemporaryDirectory() as temp:

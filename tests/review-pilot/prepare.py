@@ -27,6 +27,10 @@ def packet(case):
     return f"Snapshot {fingerprint}\n{snapshot}"
 
 
+def focus_for(role):
+    return "rules and bugs" if role == "solo" else "rules" if "-r" in role else "bugs"
+
+
 def prepare(root):
     pilot = cases()[:2]
     root.mkdir(mode=0o700)
@@ -34,7 +38,7 @@ def prepare(root):
     random.Random(173).shuffle(order)
     for index, (key, role) in enumerate(order, 1):
         case = next(case for case in pilot if case[0] == key)
-        focus = "rules and bugs" if role == "solo" else "rules" if "-r" in role else "bugs"
+        focus = focus_for(role)
         task = (f"Review focus: {focus}. Check only the assigned focus. Rules means explicit "
                 "instruction compliance. Bugs means introduced behavior regressions. Compare both versions. "
                 "Report only high-confidence findings, each with line, evidence and consequence. "
@@ -43,9 +47,32 @@ def prepare(root):
     return order
 
 
+def expanded_packet(rows, focus):
+    prompt = f"""Blind read-only review of ten independent synthetic Python PRs. No tools, no files, no external actions. Review focus: {focus}. Check only the assigned focus. Rules means explicit AGENTS.md compliance. Bugs means introduced behavior regressions. Compare both versions. Report only high-confidence findings with head line, evidence and consequence. Quote applicable rules for policy findings. Write exactly one short line per ID, starting with its B-number followed by clean, incomplete or findings. Under 400 words total.\n"""
+    prompt += '\n'.join(row[0] + '\n' + packet(row) for row in rows)
+    return prompt
+
+
+def expand(root):
+    rows = cases()[2:]
+    roles = ROLES.copy()
+    rng = random.Random(731)
+    rng.shuffle(roles)
+    root.mkdir(mode=0o700)
+    assignments = []
+    for number, role in enumerate(roles, 1):
+        rng.shuffle(rows)
+        task = expanded_packet(rows, focus_for(role))
+        (root / f"{number:02d}.txt").write_text(task)
+        assignments.append(("batch", role))
+    return assignments
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--expand", action="store_true", help="Prepare the remaining ten cases after budget approval")
     args = parser.parse_args()
-    for number, (key, role) in enumerate(prepare(args.output), 1):
+    generate = expand if args.expand else prepare
+    for number, (key, role) in enumerate(generate(args.output), 1):
         print(f"{number:02d} {key} {role}")
