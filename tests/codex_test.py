@@ -166,6 +166,7 @@ class Fixture(unittest.TestCase):
         guard("Bash", "git push origin HEAD:main", 2)
         guard("Bash", "git push", 2, repo)
         guard("Bash", "git push origin HEAD:feature")
+
         def replay(command, blocked, cwd=repo):
             event = {"cwd": str(cwd), "tool_name": "Bash", "tool_input": {"command": command}}
             output = self.call("bash", ROOT / "hooks/hook-dispatch.sh", data=event)
@@ -179,6 +180,16 @@ class Fixture(unittest.TestCase):
         for command in ("git status", "git push origin HEAD:feature", "psql -c 'SELECT 1'", "git log | head"):
             replay(command, False)
 
+        # A tag with the same name changes Git's abbreviated branch display.
+        self.call("git", "-C", repo, "tag", "main")
+        replay("git push", True)
+        self.call("git", "-C", wt, "switch", "-qc", "topic")
+        self.call("git", "-C", other, "switch", "-qc", "master")
+        for checkout in (repo, other, wt):
+            for refspec in ("HEAD", '"+HEAD"', "HEAD HEAD:topic"):
+                replay(f"git push -u origin {refspec}", checkout != wt, checkout)
+            replay("git push origin HEAD:topic", False, checkout)
+
         self.call("git", "-C", repo, "remote", "add", "origin", "fixture.git")
         push = "git push origin HEAD:main"
         self.env["CLAUDE_GUARDS_DISABLED"] = "push-main"
@@ -186,6 +197,7 @@ class Fixture(unittest.TestCase):
         policy = self.codex / "private-push.json"
         policy.write_text(json.dumps({str(repo): "fixture.git"}))
         replay(push, False)
+        guard("Bash", "git push origin HEAD", 2, repo)
         guard("Bash", push, 2, wt)
         guard("Bash", push + " && git push origin HEAD:master", 2, repo)
         self.call("git", "-C", repo, "remote", "set-url", "origin", "other.git")
