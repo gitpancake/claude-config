@@ -17,6 +17,7 @@ OPTIONAL = {
     "briefs": "interactive scope and pickup",
     "shipping": "interactive shipping and feedback",
     "integrations": "on-demand service guides and read checks",
+    "workflows": "interactive workflow procedures and specialist roles",
 }
 
 

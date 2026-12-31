@@ -123,3 +123,9 @@ Use `$integrations draft a Buffer post locally` or ask for a specific service.
 Only the selected guide is needed. The optional check helper previews by default.
 Remote reads require `--read`. No additional Sentry installation is needed
 where the existing CLI skill is already available.
+
+## Additional workflows
+
+Add `--workflows` to preview and install for the [workflow index](codex-workflows.md).
+Use `$workflows diagnose` or `$workflows handoff` for one focused procedure.
+TDD, brief and shipping operations retain their own entry points.
