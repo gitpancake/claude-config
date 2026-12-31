@@ -68,6 +68,22 @@ This is an accidental-edit guard. It cannot inspect arbitrary shell writes,
 aliases, indirect pushes, MCP tool effects, or tools that do not emit the
 matched events. Keep the sandbox and repository branch protections enabled.
 
+## GitHub publication preflight
+
+From the checkout you intend to publish, run
+`python3 -B "$(agent-paths config)/scripts/github-preflight.py" OWNER/REPO`
+as a separate read-only step before requesting a push. Use the repository
+specified for the task. The shared scripts must be installed via `install.sh`,
+or run the script directly from the configuration checkout.
+
+The check accepts one matching GitHub.com fetch and push URL, verifies the
+canonical repository, visibility and signed-in account’s write role, and
+prints the current branch and full commit ID. It reports ownership separately
+so a collaborator with write access is never presented as the owner. Confirm
+that a collaborator is intended before proceeding. The GitHub CLI account
+can differ from Git’s SSH identity. The check does not test an actual push,
+override branch protections or grant approval. Keep all privacy checks.
+
 ## Removal
 
 Run `python3 codex/install.py uninstall` from the same checkout. A local
