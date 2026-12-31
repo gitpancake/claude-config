@@ -9,7 +9,7 @@ were approved. Claude remains available wherever behavior differs.
 | --- | --- | --- | --- |
 | A | 1-2,10,12-13,15-19,21-28,30 | deferred | Inactive project plugins need a confirmed use case and live fixture. |
 | A | 3-9 | deferred | Client internals remain Claude-specific. |
-| A | 11 | deferred | Reviewer count comparison awaits expanded blind evaluation. |
+| A | 11 | pass | Completed blind comparison on 12 synthetic diffs. See review-pilot for packet checks. |
 | A | 14,20,29 | deferred | Documentation lookup, missing registration and type checking need project-specific replay. |
 | B | 1-2 | deferred | Disabled project servers require owner opt-in. |
 | B | 3-6 | deferred | Stale launcher paths need project repair. |
@@ -28,7 +28,7 @@ were approved. Claude remains available wherever behavior differs.
 | F | 4,10 | pass | Pickup and scope via linear-roundtrip. |
 | F | 18-23 | pass | Shared context and five actions via the private replay below. |
 | G | 1-3,5-12,14-23,39 | deferred | Plugin discovery does not establish runtime equivalence. Per-plugin fixtures required. |
-| G | 4 | pass | Read-only review contract via codex-review. Reviewer performance evaluated separately. |
+| G | 4 | pass | Read-only review contract via codex-review. Reviewer count evaluated separately in A11. |
 | G | 13 | deferred | Provider unavailable. |
 | G | 24-38 | pass | Synced skill inventory via codex-discovery. Name collisions require explicit selection. |
 | H | 1-6 | deferred | Client-specific permission settings cannot be imported wholesale. |
@@ -69,4 +69,9 @@ project run `npm test -- GlobalFlashes.retry.test.tsx Feed.test.tsx FlashGrid.te
 For Linear, run `python3 -B scripts/linear-brief.py locate ISSUE` with a
 cached brief and compare its ID with an authorized read-only issue lookup.
 Both resolved the same issue during replay. Keep private output local.
+For A11, follow the [blind review procedure](../tests/review-pilot/README.md)
+with fresh read-only sessions and a separately approved budget. The offline
+suite checks packet generation only. Keep findings private. A small
+synthetic sample cannot establish equivalence on real repositories.
+
 Autonomous and mixed-client lanes are outside this checklist.
