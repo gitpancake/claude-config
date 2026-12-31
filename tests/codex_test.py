@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-WORKFLOWS = ("briefs", "shipping", "integrations")
+WORKFLOWS = ("briefs", "shipping", "integrations", "workflows")
 
 
 class Fixture(unittest.TestCase):
