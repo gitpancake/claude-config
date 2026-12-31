@@ -33,6 +33,12 @@ TOML. Skills go under `~/.agents/skills`.
 | Direct Git pushes | The dispatcher checks protected destinations unless disabled by project policy. | Reuse push-main with the local exception below. |
 | Database and pipeline commands | pg-set and tail-pipe run through the dispatcher. | Reuse the standalone checks for psql, pgcli, follow mode and app pipelines. Claude background flags have no equivalent here. |
 
+For a direct push from the current checkout, both adapters check the branch
+when the refspec is omitted or includes standalone `HEAD`. On `main` or
+`master`, use an explicit topic destination such as `HEAD:feature` or
+switch to the topic branch before pushing. The private exception below
+requires its exact command.
+
 ### Permission sources and fallback controls
 
 - Claude's tracked settings allow Bash in auto mode and deny direct force pushes,
