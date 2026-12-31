@@ -1,8 +1,16 @@
 """Interactive command checks, independent of the calling client's event."""
+from collections import namedtuple
 import json
 import re
 import subprocess
 from pathlib import Path
+
+from worktree_policy import check
+
+Command = namedtuple("Command", "cwd text")
+Write = namedtuple("Write", "cwd targets strict")
+Decision = namedtuple("Decision", "action reason")
+ALLOW = Decision("allow", "")
 
 HOOKS = Path(__file__).resolve().parent
 
@@ -24,12 +32,26 @@ def private_push(cwd, policy):
             and git("remote", "get-url", "--push", "--all", "origin") == [expected])
 
 
-def check_command(cwd, command, policy):
+def decide(operation, policy):
+    if isinstance(operation, Write):
+        if not operation.targets:
+            return Decision("deny", "Missing target")
+        try:
+            check(operation.cwd, operation.targets, strict=operation.strict)
+        except (ValueError, OSError, RuntimeError):
+            return Decision("deny", "Cannot verify write inside the permitted scope")
+        return ALLOW
+    if not isinstance(operation, Command):
+        return Decision("deny", "Unsupported operation")
+    cwd, command = operation
+    if not command or not Path(cwd).is_absolute() or "\0" in cwd + command:
+        return Decision("deny", "Invalid command input")
     if re.search(r"(?:^|[;&|(\n])\s*git\s+(?:reset\s+--hard|push\s+(?:-f|--force))(?=\s|$|[;&|])", command):
-        raise ValueError("Hard reset or force push blocked.")
+        return Decision("deny", "Hard reset or force push blocked.")
     if command == "git push origin HEAD:main" and private_push(cwd, policy):
-        return
+        return ALLOW
 
+    pending = ALLOW
     # Only start a shell for plausible matches. Reuse the standalone guards'
     # minimal input contract without forwarding transcript or session fields.
     for name, needed in (
@@ -39,8 +61,16 @@ def check_command(cwd, command, policy):
          or ("tail" in command and re.search(r"-[a-zA-Z]*[fF]|--follow", command))),
     ):
         if needed:
-            request = {"cwd": cwd, "tool_name": "Bash", "tool_input": {"command": command}}
-            result = subprocess.run(["bash", str(HOOKS / f"{name}-guard.sh")],
-                                    input=json.dumps(request), text=True, capture_output=True)
-            if result.returncode or result.stdout.strip() or result.stderr.strip():
-                raise ValueError(f"Command blocked by {name}. Check the interactive guard policy.")
+            rule = "check_" + name.replace("-", "_")
+            result = subprocess.run(
+                ["bash", "-c", 'source "$1"; guard_command "$2"', "guard",
+                 str(HOOKS / f"{name}-guard.sh"), rule],
+                input=cwd + "\0" + command + "\0", text=True, capture_output=True)
+            action = result.stdout.strip()
+            if result.returncode or result.stderr or action not in ("allow", "ask", "deny"):
+                return Decision("deny", f"Cannot verify {name}")
+            if action == "deny":
+                return Decision("deny", f"Command blocked by {name}")
+            if action == "ask":
+                pending = Decision("ask", f"{name} requires approval")
+    return pending
