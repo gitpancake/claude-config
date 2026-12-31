@@ -101,3 +101,17 @@ Use a separate line such as `**Repository** sample` in the Linear description.
 Pickup requires a matching checkout directory, named branch and exact Linear
 project in TICKETS_DIR. Confirm the remote identity during discussion.
 Claude's /scope and /pickup remain available.
+
+## Interactive shipping and feedback
+
+Pass `--shipping` to preview and install for the optional [shipping skill](../codex/skills/shipping/SKILL.md).
+Use `$shipping simplify this branch`, `$shipping prepare this PR` or
+`$shipping address feedback on PR 42`. For review alone use the
+[read-only review procedure](codex-review.md). Claude's ship-pr and
+address-feedback commands remain unchanged.
+
+The local check path runs only the supplied repository checks. Publication
+requires an explicit GitHub destination, clean pinned review and named topic
+branch. The helper supports one GitHub.com origin and an existing local
+tracking ref for the base. Use the native tools for other host configurations.
+Run `bash tests/codex-shipping.test.sh` for isolated replay with fake remotes.

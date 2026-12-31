@@ -47,6 +47,19 @@ class RoundTrip(unittest.TestCase):
                 return {key: value}
         self.fail(query)
 
+    def test_transition_only_mirrors_confirmed_success(self):
+        original = "---\nlinear: T-1\nstatus: open\n---\n# Sample\n"
+        self.path.write_text(original)
+        with patch.dict(api, state_id=lambda status: "review",
+                        graphql=lambda *args: {"issueUpdate": {"success": False}}):
+            with self.assertRaisesRegex(SystemExit, "transition"):
+                bridge["set_state"]("T-1", "in-review")
+        self.assertEqual(self.path.read_text(), original)
+        with patch.dict(api, state_id=lambda status: "review",
+                        graphql=lambda *args: {"issueUpdate": {"success": True}}):
+            bridge["set_state"]("T-1", "in-review")
+        self.assertIn("status: in-review", self.path.read_text())
+
     def test_file_retry(self):
         original = "---\nstatus: open\n---\n# Sample\n\n**Repository** sample\n\n## Local notes\nprivate fixture"
         self.path.write_text(original)
