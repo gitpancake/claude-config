@@ -129,3 +129,5 @@ where the existing CLI skill is already available.
 Add `--workflows` to preview and install for the [workflow index](codex-workflows.md).
 Use `$workflows diagnose` or `$workflows handoff` for one focused procedure.
 TDD, brief and shipping operations retain their own entry points.
+
+See the [capability review](codex-discovery.md) before adding providers.
