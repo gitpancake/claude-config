@@ -12,6 +12,12 @@ HOME = Path.home()
 CODEX = Path(os.environ.get("CODEX_HOME") or HOME / ".codex")
 SKILLS = HOME / ".agents/skills"
 RECEIPT = CODEX / "workflow-install.json"
+OPTIONAL = {
+    "cohere": "Cohere",
+    "briefs": "interactive scope and pickup",
+    "shipping": "interactive shipping and feedback",
+    "integrations": "on-demand service guides and read checks",
+}
 
 
 def read(path):
@@ -42,9 +48,9 @@ def plan(remove, selected):
     changes = []
     receipt = {"root": str(ROOT), "links": dict(old.get("links", {}))}
     for name in sorted(set(selected) | set(receipt["links"])):
-        if name not in ("tdd", "cohere", "briefs", "shipping"):
+        if name != "tdd" and name not in OPTIONAL:
             raise SystemExit("Unexpected skill in receipt")
-        source = (ROOT / "codex" if name in ("briefs", "shipping") else ROOT) / "skills" / name
+        source = (ROOT if name in ("tdd", "cohere") else ROOT / "codex") / "skills" / name
         link = SKILLS / name
         owned = receipt["links"].get(name) == str(source)
         if link.is_symlink() or link.exists():
@@ -140,12 +146,11 @@ def apply(changes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["preview", "install", "uninstall"], nargs="?", default="preview")
-    parser.add_argument("--cohere", action="store_true", help="include the optional Cohere skill")
-    parser.add_argument("--briefs", action="store_true", help="include interactive scope and pickup")
-    parser.add_argument("--shipping", action="store_true", help="include interactive shipping and feedback")
+    for name, description in OPTIONAL.items():
+        parser.add_argument("--" + name, action="store_true", help="include " + description)
     args = parser.parse_args()
     os.umask(0o077)
-    selected = ["tdd"] + [name for name in ("cohere", "briefs", "shipping") if getattr(args, name)]
+    selected = ["tdd"] + [name for name in OPTIONAL if getattr(args, name)]
     changes = plan(args.action == "uninstall", selected)
     for path, value in changes:
         print("remove" if value is None else "link" if isinstance(value, Path) else "write", path)
